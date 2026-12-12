@@ -115,5 +115,12 @@ End with a short report to R:
 - Which tests ran and which could not (for example gdb tests before the image exists), and why.
 - What `/simplify` and `/code-review` found, and any finding that was skipped, with the reason.
 - The CPython facts the code relies on, and how each was checked.
+- The real screens, for any task that changes what `spyc run --commands` prints. R approves the change by its
+  behavior, not by reading the code, and tests written with the code can share its mistakes, while the screens in
+  `docs/specs/screens.md` were approved before the code existed. Run the steps that reach each screen there on
+  `tests/scripts/loop.py`, at 100 columns and without colors (`COLUMNS=100 NO_COLOR=1`), and show each actual
+  screen beside the approved one in a code block, with every difference marked and explained. A difference the
+  spec allows (an address, a timing) is named as such; any other difference is a bug or a spec change for R to
+  decide. Before roadmap task 9 there are no screens yet: say so.
 - Spec changes made, and anything outside the task that looked wrong, for a later task.
 - Open checks the roadmap row names (such as task 2's questions about watchpoints in Docker), with what was found.
