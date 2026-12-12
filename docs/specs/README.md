@@ -32,8 +32,9 @@ Measured on CPython 3.15.3 built with `-O0 -g3` and gcc, gdb 15.1, Ubuntu 24.04,
 | S0 | Does `sys.monitoring` change what runs? | Yes. LINE events run each line's first instruction in its generic form; INSTRUCTION events do it for every instruction |
 | S1 | Can two watchpoints follow calls, returns, generators, callbacks and exceptions? | Yes, with no stop inside non-script code |
 | S2 | Can `continue` reach a breakpoint at native speed? | Yes. 1,000,000 loop iterations to a breakpoint in 0.28 s (0.25 s without gdb) |
+| S2b | Can breakpoints be set from gdb after start, with no change to the script? | Yes. An agent injected at the module's first `RESUME` claims a monitoring tool; breakpoints on lines 4 and 11 of a loop hit 10 times and once, then the program exits |
 | S3 | Can the value stack be read and decoded? | Yes, including tagged ints, borrowed references and NULL |
 | S4 | Can generated C lines be mapped back to `bytecodes.c`? | Every generated line that has a source line matches it; the rest is generator scaffolding |
-| S2b | Can breakpoints be set from gdb after start, with no change to the script? | Yes. An agent injected at the module's first `RESUME` claims a monitoring tool; breakpoints on lines 4 and 11 of a loop hit 10 times and once, then the program exits |
 | S4b | Can the full metadata be generated, and is the computed stack effect right? | Yes. 2.9 s, 300 KB; the stack effect of every generic instruction matches `dis.stack_effect()` (450 cases) |
 | S5 | Where does `cdive` land? | On the called C function for `CALL` (`builtin_len`, `list_sort`, `math_sqrt`, ...) and on the first real helper otherwise |
+| S6 | Can a C step be trusted to stop on the next line? | Not with gdb's `step`: it runs away in `_Py_dict_lookup`. A `stepi`-based step works, about 0.4 ms per machine instruction, and ends an instruction exactly where `opstep` stops |
