@@ -5,7 +5,7 @@ description: "Use after every commit on the SPyC repository to check whether the
 
 # Keep the SPyC docs in step with the code
 
-Run this after every commit of a task on the SPyC repository (`rc2215/spyc`), before pushing.
+Run this after every commit of a task on the SPyC repository, before pushing.
 Not after its own docs commit: that commit only follows the code, so checking it again finds nothing new.
 The goal: no document in the repository says something the code no longer does.
 
@@ -40,7 +40,7 @@ Also check:
 
 - A doc that describes the old behaviour: update it.
 - The code that contradicts a settled decision in design.md's Decisions section: do not edit the decision.
-  Stop and ask RC2215, explaining the conflict.
+  Stop and ask the maintainer, explaining the conflict.
 - A spec that was wrong and the code that is right: fix the spec, and say so in the report.
 - Unsure whether something is user-facing (README) or internal (specs): ask.
 
@@ -54,5 +54,5 @@ Also check:
 
 ## 5. Report
 
-In the reply to RC2215, add one short section: which documents were updated and why, or "Docs checked: no change needed".
-Name anything left for RC2215 to decide.
+In the reply to the maintainer, add one short section: which documents were updated and why, or "Docs checked: no change needed".
+Name anything left for the maintainer to decide.

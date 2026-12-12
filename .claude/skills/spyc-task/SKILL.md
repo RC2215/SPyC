@@ -1,30 +1,30 @@
 ---
 name: "spyc-task"
-description: "Carry out one task of the SPyC roadmap (docs/roadmap.md) end to end, from its specs to a pushed branch. Use whenever R asks to start, build, do, continue or pick up a SPyC task, by number (\"do task 6\"), by branch name (\"claude/value-stack\"), by milestone (\"next M1 task\"), or by describing a roadmap item, even without saying \"roadmap\"."
+description: "Carry out one task of the SPyC roadmap (docs/roadmap.md) end to end, from its specs to a pushed branch. Use whenever the maintainer asks to start, build, do, continue or pick up a SPyC task, by number (\"do task 6\"), by branch name (\"claude/value-stack\"), by milestone (\"next M1 task\"), or by describing a roadmap item, even without saying \"roadmap\"."
 ---
 
 # SPyC roadmap task
 
 Each roadmap task is one branch, built from the spec sections it names, whose examples become its tests.
-R reviews every change, so the goal is a branch that is easy to review: small, correct, in R's style,
+The maintainer reviews every change, so the goal is a branch that is easy to review: small, correct, in the project's style,
 with the reasoning visible in separate commits.
 
 ## 1. Find the task
 
-Read `docs/roadmap.md` and find the row R means: a number, a branch name or a description.
+Read `docs/roadmap.md` and find the row the maintainer means: a number, a branch name or a description.
 "The next task" is the first row whose work is not merged into `main` yet (check `git log origin/main`, not
 whether its branch exists: a merged branch may be deleted) and whose dependencies (the "Order and dependencies"
 section) are merged. A row whose branch already exists on the remote is work in progress: continue it, do not
 start it again. If two rows fit, or a dependency is not merged,
-say so and ask before starting: building on unmerged work makes the review harder for R.
+say so and ask before starting: building on unmerged work makes the review harder for the maintainer.
 
 ## 2. Read before writing
 
-Read these fully, because the rules in them are exact and R notices when they are not followed:
+Read these fully, because the rules in them are exact and the maintainer notices when they are not followed:
 
 - `CLAUDE.md`: the workflow, the definition of done, the commands and the boundaries between the
   two interpreters.
-- `docs/style.md`: how the code must look. The project must read as if RC2215 wrote it.
+- `docs/style.md`: how the code must look. The project must read as if its maintainer wrote it.
 - Every spec section the task's row links to, and the parts of `docs/design.md` they rely on.
 - The code already on `main` that the task touches or extends, to copy its patterns.
 
@@ -34,18 +34,18 @@ where they disagree with it, follow them and mention the difference.
 ## 3. Branch
 
 Create the branch named in the roadmap row (`claude/<name>`) from the latest `main`.
-If the session pins a different branch, work on the pinned one and tell R which name the roadmap expected.
+If the session pins a different branch, work on the pinned one and tell the maintainer which name the roadmap expected.
 
 ## 4. Fix the specs first
 
 If a spec is wrong, incomplete or contradicts another spec, fix the spec before the code, in its own commit.
 A change to the architecture, the scope or a decision updates `docs/design.md` first. Do not quietly build
-something other than what the spec says: R reviews against the spec, so a silent difference reads as a bug.
+something other than what the spec says: the maintainer reviews against the spec, so a silent difference reads as a bug.
 
 ## 5. Plan bigger changes
 
 A change that touches more than one module, the public API, the design doc or a dependency is a bigger change.
-Post a short plan to R and wait before writing code, as `CLAUDE.md` asks: a wrong direction found in a plan costs
+Post a short plan to the maintainer and wait before writing code, as `CLAUDE.md` asks: a wrong direction found in a plan costs
 minutes, found in a review it costs a session.
 
 Wherever the code will read interpreter memory or name a CPython struct, function, macro or opcode, check those facts
@@ -85,21 +85,21 @@ and rerun the tests they touch.
 
 ## 9. Independent review
 
-Before the report reaches R, have the branch reviewed by someone who did not write it. Start a fresh subagent
+Before the report reaches the maintainer, have the branch reviewed by someone who did not write it. Start a fresh subagent
 (the Agent tool, general-purpose) with the spyc-review skill, and give it only the branch, its base, the task
 number and your draft report. Do not explain your reasoning or paste the conversation: the reviewer is useful
 exactly because it does not share your understanding of the spec. If no subagent is available, ask for a separate
 review thread or session instead, with the same inputs.
 
 Fix every `bug` and `rule` finding, run `/simplify` and the affected tests again, and commit the fixes on their own.
-Do not decide `spec` findings yourself: list them for R. If you disagree with a finding, keep it in the report
-with your reason, so R sees both sides.
+Do not decide `spec` findings yourself: list them for the maintainer. If you disagree with a finding, keep it in the report
+with your reason, so the maintainer sees both sides.
 
 ## 10. Commit
 
-Each major change is its own commit, so R can review the steps one by one, for example:
+Each major change is its own commit, so the maintainer can review the steps one by one, for example:
 the spec fix, the tests, the implementation, a follow-up the review asked for.
-Squash into one commit only after R approves; an approved branch has exactly one commit.
+Squash into one commit only after the maintainer approves; an approved branch has exactly one commit.
 
 Commit messages:
 
@@ -113,14 +113,14 @@ After each commit, run the spyc-docs-sync skill, so the docs never fall behind t
 
 ## 11. Push, do not open a PR
 
-Push the branch with `git push -u origin <branch>`. Never open a pull request unless R explicitly asks for one.
+Push the branch with `git push -u origin <branch>`. Never open a pull request unless the maintainer explicitly asks for one.
 
-When R asks for one, the description covers only the changes, as a developer would write it: what changed,
+When the maintainer asks for one, the description covers only the changes, as a developer would write it: what changed,
 why, and what to check. No "Requested by" line, no project-thread link, no Claude footer.
 
 ## 12. Report
 
-End with a short report to R:
+End with a short report to the maintainer:
 
 - The branch and its commits, one line each.
 - The definition of done from `CLAUDE.md`, item by item, met or not.
@@ -129,12 +129,12 @@ End with a short report to R:
 - The independent review's findings, each with what was done about it, and its lines on what it verified and what
   it did not.
 - The CPython facts the code relies on, and how each was checked.
-- The real screens, for any task that changes what `spyc run --commands` prints. R approves the change by its
+- The real screens, for any task that changes what `spyc run --commands` prints. The maintainer approves the change by its
   behavior, not by reading the code, and tests written with the code can share its mistakes, while the screens in
   `docs/specs/screens.md` were approved before the code existed. Run the steps that reach each screen there on
   `tests/scripts/loop.py`, at 100 columns and without colors (`COLUMNS=100 NO_COLOR=1`), and show each actual
   screen beside the approved one in a code block, with every difference marked and explained. A difference the
-  spec allows (an address, a timing) is named as such; any other difference is a bug or a spec change for R to
+  spec allows (an address, a timing) is named as such; any other difference is a bug or a spec change for the maintainer to
   decide. Before roadmap task 9 there are no screens yet: say so.
 - Spec changes made, and anything outside the task that looked wrong, for a later task.
 - Open checks the roadmap row names (such as task 2's questions about watchpoints in Docker), with what was found.

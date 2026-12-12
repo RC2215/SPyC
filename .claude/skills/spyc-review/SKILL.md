@@ -1,11 +1,11 @@
 ---
 name: "spyc-review"
-description: "Review a SPyC roadmap task branch as an independent reviewer, with fresh eyes, against its specs, the approved screens, CLAUDE.md and style.md, and return findings without changing the code. Use when spyc-task hands a finished branch to a fresh reviewer, or when R asks to review, check or audit a SPyC branch or PR."
+description: "Review a SPyC roadmap task branch as an independent reviewer, with fresh eyes, against its specs, the approved screens, CLAUDE.md and style.md, and return findings without changing the code. Use when spyc-task hands a finished branch to a fresh reviewer, or when the maintainer asks to review, check or audit a SPyC branch or PR."
 ---
 
 # Review a SPyC task branch
 
-R builds SPyC by vibe coding and does not read every line, so this review stands in for a careful human reviewer.
+The maintainer builds SPyC by vibe coding and does not read every line, so this review stands in for a careful human reviewer.
 The writer of the code cannot do it: they remember what they meant to write and read it into the code, and the
 tests they wrote share their understanding of the spec, mistakes included. The value of this review comes from
 not sharing that understanding. Work only from the sources below, never from the writer's reasoning.
@@ -53,7 +53,7 @@ the review worth having. The writer applies the fixes.
 
 One list, most serious first. Each finding has:
 
-- **Severity:** `bug` (wrong behavior or a wrong test), `spec` (the code or the spec is wrong and R should
+- **Severity:** `bug` (wrong behavior or a wrong test), `spec` (the code or the spec is wrong and the maintainer should
   decide), `rule` (CLAUDE.md or style.md broken), or `nit`.
 - **Where:** `path:line`.
 - **What and why:** one or two sentences, with the spec section or the CPython source line that shows it.
