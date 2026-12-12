@@ -83,7 +83,19 @@ Then review the change for bugs with `/code-review` and fix what it finds. It lo
 which `/simplify` does not, so the two do not replace each other. If the fixes change code, run `/simplify` on them
 and rerun the tests they touch.
 
-## 9. Commit
+## 9. Independent review
+
+Before the report reaches R, have the branch reviewed by someone who did not write it. Start a fresh subagent
+(the Agent tool, general-purpose) with the spyc-review skill, and give it only the branch, its base, the task
+number and your draft report. Do not explain your reasoning or paste the conversation: the reviewer is useful
+exactly because it does not share your understanding of the spec. If no subagent is available, ask for a separate
+review thread or session instead, with the same inputs.
+
+Fix every `bug` and `rule` finding, run `/simplify` and the affected tests again, and commit the fixes on their own.
+Do not decide `spec` findings yourself: list them for R. If you disagree with a finding, keep it in the report
+with your reason, so R sees both sides.
+
+## 10. Commit
 
 Each major change is its own commit, so R can review the steps one by one, for example:
 the spec fix, the tests, the implementation, a follow-up the review asked for.
@@ -99,14 +111,14 @@ Commit messages:
 
 After each commit, run the spyc-docs-sync skill, so the docs never fall behind the code.
 
-## 10. Push, do not open a PR
+## 11. Push, do not open a PR
 
 Push the branch with `git push -u origin <branch>`. Never open a pull request unless R explicitly asks for one.
 
 When R asks for one, the description covers only the changes, as a developer would write it: what changed,
 why, and what to check. No "Requested by" line, no project-thread link, no Claude footer.
 
-## 11. Report
+## 12. Report
 
 End with a short report to R:
 
@@ -114,6 +126,8 @@ End with a short report to R:
 - The definition of done from `CLAUDE.md`, item by item, met or not.
 - Which tests ran and which could not (for example gdb tests before the image exists), and why.
 - What `/simplify` and `/code-review` found, and any finding that was skipped, with the reason.
+- The independent review's findings, each with what was done about it, and its lines on what it verified and what
+  it did not.
 - The CPython facts the code relies on, and how each was checked.
 - The real screens, for any task that changes what `spyc run --commands` prints. R approves the change by its
   behavior, not by reading the code, and tests written with the code can share its mistakes, while the screens in
