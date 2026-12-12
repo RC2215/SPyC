@@ -84,10 +84,6 @@ once at the end. Then run the change for real, as the definition of done asks:
 `spyc run --commands steps.txt tests/scripts/<script>.py`. `--commands` arrives with roadmap task 9; before it,
 say that the real run is not possible yet instead of counting it as done.
 
-Then review the change for bugs with `/code-review` and fix what it finds. It looks for correctness problems,
-which `/simplify` does not, so the two do not replace each other. If the fixes change code, run `/simplify` on them
-and rerun the tests they touch.
-
 ## 9. Independent review
 
 Before the report reaches the maintainer, have the branch reviewed by someone who did not write it. Start a fresh subagent
@@ -136,7 +132,7 @@ End with a short report to the maintainer:
   minutes to read.
 - The definition of done from `CLAUDE.md`, item by item, met or not.
 - Which tests ran and which could not (for example gdb tests before the image exists), and why.
-- What `/simplify` and `/code-review` found, and any finding that was skipped, with the reason.
+- What `/simplify` found, and any finding that was skipped, with the reason.
 - The independent review's findings, each with what was done about it, and its lines on what it verified and what
   it did not.
 - The CPython facts the code relies on, and how each was checked.
