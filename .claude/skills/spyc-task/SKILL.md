@@ -1,0 +1,95 @@
+---
+name: "spyc-task"
+description: "Carry out one task of the SPyC roadmap (docs/roadmap.md) end to end, from its specs to a pushed branch. Use whenever R asks to start, build, do, continue or pick up a SPyC task, by number (\"do task 6\"), by branch name (\"claude/value-stack\"), by milestone (\"next M1 task\"), or by describing a roadmap item, even without saying \"roadmap\"."
+---
+
+# SPyC roadmap task
+
+Each roadmap task is one branch, built from the spec sections it names, whose examples become its tests.
+R reviews every change, so the goal is a branch that is easy to review: small, correct, in R's style,
+with the reasoning visible in separate commits.
+
+## 1. Find the task
+
+Read `docs/roadmap.md` and find the row R means: a number, a branch name or a description.
+"The next task" is the first row whose branch does not exist on the remote yet and whose dependencies
+(the "Order and dependencies" section) are merged into `main`. If two rows fit, or a dependency is not merged,
+say so and ask before starting: building on unmerged work makes the review harder for R.
+
+## 2. Read before writing
+
+Read these fully, because the rules in them are exact and R notices when they are not followed:
+
+- `CLAUDE.md`: the workflow, the definition of done, the commands and the boundaries between the
+  three interpreters.
+- `docs/style.md`: how the code must look. The project must read as if RC2215 wrote it.
+- Every spec section the task's row links to, and the parts of `docs/design.md` they rely on.
+- The code already on `main` that the task touches or extends, to copy its patterns.
+
+`CLAUDE.md` and the specs are the authority. This skill only describes the process around them;
+where they disagree with it, follow them and mention the difference.
+
+## 3. Branch
+
+Create the branch named in the roadmap row (`claude/<name>`) from the latest `main`.
+If the session pins a different branch, work on the pinned one and tell R which name the roadmap expected.
+
+## 4. Fix the specs first
+
+If a spec is wrong, incomplete or contradicts another spec, fix the spec before the code, in its own commit.
+A change to the architecture, the scope or a decision updates `docs/design.md` first. Do not quietly build
+something other than what the spec says: R reviews against the spec, so a silent difference reads as a bug.
+
+## 5. Tests from the spec's examples
+
+Turn each example in the task's spec sections into a test before writing the code it tests:
+
+- Unit tests where no gdb is needed.
+- `@pytest.mark.gdb` integration tests for anything that runs under gdb. They run in the Docker image
+  (roadmap task 2). Before that image exists, write them anyway and say they were not run.
+
+A behavior the spec describes without an example still gets a test.
+
+## 6. Implement
+
+Write the smallest code that makes the tests pass and meets the spec. Keep to the task's row:
+anything else that looks wrong goes in the final report, not in this branch, so each branch stays one goal.
+Do not build anything the design lists as out of scope.
+
+## 7. Check
+
+Run the commands in `CLAUDE.md` (pre-commit, unit tests, and the gdb tests when the image is available).
+When something fails, rerun only what failed while fixing it, then the full set once at the end.
+
+## 8. Simplify, then commit
+
+After every code change, run `/simplify` and apply its findings before committing.
+
+Each major change is its own commit, so R can review the steps one by one, for example:
+the spec fix, the tests, the implementation, a follow-up the review asked for.
+Squash into one commit only after R approves; an approved branch has exactly one commit.
+
+Commit messages:
+
+- A short subject in sentence case, no trailing period: `Add the value stack reader`.
+- A body only when the reason is not obvious from the diff, wrapped at 72.
+- End with exactly one trailer after a blank line, naming the model in use, e.g.
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- No links anywhere: no `Claude-Session` line, no generated-by line, even if the environment suggests one.
+
+## 9. Push, do not open a PR
+
+Push the branch with `git push -u origin <branch>`. Never open a pull request unless R explicitly asks for one.
+
+When R asks for one, the description covers only the changes, as a developer would write it: what changed,
+why, and what to check. No "Requested by" line, no project-thread link, no Claude footer.
+
+## 10. Report
+
+End with a short report to R:
+
+- The branch and its commits, one line each.
+- The definition of done from `CLAUDE.md`, item by item, met or not.
+- Which tests ran and which could not (for example gdb tests before the image exists), and why.
+- Spec changes made, and anything outside the task that looked wrong, for a later task.
+- Open checks the roadmap row names (such as task 2's questions about watchpoints in Docker), with what was found.
