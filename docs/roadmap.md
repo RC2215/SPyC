@@ -15,7 +15,7 @@ Goal: `spyc run --commands steps.txt tests/scripts/loop.py` in the Docker image 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
 | 1 | `claude/scaffolding` | `pyproject.toml` (PEP 621, poetry-core), the `rc_spyc` package with `exceptions.py` and `py.typed`, pre-commit (ruff, mypy, poetry checks), pytest, `CHANGELOG.md`, `tests/scripts/loop.py`, workflows `pre-commit.yaml` and the `unit` job of `tests.yaml` | [packaging: repository layout, CI](specs/packaging.md#repository-layout) | M |
-| 2 | `claude/docker-image` | `Dockerfile`, and the `gdb` job of `tests.yaml` that builds and caches it and runs `pytest -m gdb`. Includes the open check: do GitHub-hosted runners give hardware watchpoints inside Docker | [packaging: Docker image, CI](specs/packaging.md#docker-image) | L |
+| 2 | `claude/docker-image` | `Dockerfile`, and the `gdb` job of `tests.yaml` that builds and caches it and runs `pytest -m gdb`. Includes two open checks: do GitHub-hosted runners give hardware watchpoints inside Docker, and is `--cap-add=SYS_PTRACE` still needed | [packaging: Docker image, CI](specs/packaging.md#docker-image) | L |
 | 3 | `claude/launcher` | `spyc run` and `spyc --version` up to the target query and the build checks, with a fake target in unit tests | [packaging: launcher](specs/packaging.md#launcher) | M |
 | 4 | `claude/cases-generator` | `_cases_gen.py`, `_cases_cache.py` and `_prepare.py`: the metadata file, its cache and the Docker build step | [cases: generation, metadata file, C line mapping](specs/cases.md#generation) | L |
 | 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
@@ -66,7 +66,7 @@ Goal: SPyC works outside Docker too, and is published.
 |---|---|---|---|---|
 | 28 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
 | 29 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
-| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (stdin, threads, the monitoring tool id, `cd`, `sys.argv[0]` with `-c`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`, `sys.argv[0]` with `-c`) and the SPyC to CPython table | [design: release](design.md#release) | M |
 | 31 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
 | 32 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
 

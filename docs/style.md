@@ -4,18 +4,18 @@ The code, test, tooling and docs conventions of SPyC. Loaded by `CLAUDE.md`.
 
 ## Design principles
 
-- **Small surface:** Export only what users need. Module-level internals (signals, registries, helpers) are private.
+- **Small surface:** Export only what users need. Module-level internals (helpers, tables, gdb plumbing) are private.
 - **Few dependencies:** Add a dependency only when it carries real weight. No optional extras, no backports for
   stdlib features already in the minimum Python.
 - **Standards first:** Use the standard mechanism (PEP 621 metadata, stdlib, the framework's own hooks)
   before a tool-specific or home-grown one.
-- **Extend, do not wrap:** Build on the framework by subclassing and overriding its hooks, and delegate to `super()`.
-  Expose extension points as injected classes (`reader_class: type[FrameReader] = FrameReader`) and overridable properties.
+- **Extend, do not wrap:** Build on gdb's Python API by subclassing and overriding its hooks (`gdb.Command.invoke`,
+  `gdb.Breakpoint.stop`), and delegate to `super()`.
 - **Dependencies point inward:** The renderer depends on `DebuggerState`, never the reverse. Commands return plain
   state and never print, so stepping and drawing are each tested on its own.
 - **Fail early and precisely:** Validate arguments at construction time. Raise the package's own exception
   and name the offending values: `f'Unknown options for {command}: {", ".join(unknown)}'`.
-- **Always clean up:** Anything started (a progress bar, a process, a breakpoint) is stopped in a `finally`
+- **Always clean up:** Anything started (a process, a watchpoint, a breakpoint, a temporary directory) is stopped in a `finally`
   or a context manager, even when the caller stops early.
 - **Do not mutate inputs:** Copy what you change and build a new object.
 - **Whitelists are constants:** Fixed sets of allowed names are `Final[frozenset[str]]`.
@@ -49,9 +49,9 @@ line length 120, mypy strict. The rest is convention:
 
 ### Pythonic code
 
-- Let the stdlib do the work: `string.Template`, `functools`, `contextlib`, `contextvars`, `collections.abc`.
+- Let the stdlib do the work: `functools`, `contextlib`, `collections.abc`, `dataclasses`, `pathlib`.
 - Derive variants from one generic method instead of repeating it:
-  `track_start = partialmethod(_track, signal=_start)`.
+  `pynext = partialmethod(_pystep, scope='here')`.
 - Lifecycles are context managers: `@contextmanager` with `try`/`finally`, so setup and cleanup sit together.
 - Decorators keep the wrapped function's identity with `@wraps` / `update_wrapper`,
   and are typed precisely with `ParamSpec` and `Concatenate`.
@@ -63,7 +63,7 @@ line length 120, mypy strict. The rest is convention:
 - Use unpacking for "one plus the rest": `for name in (main, *aliases):`.
 - Defaults are one expression: `aliases = aliases or []`, `stream = stream if stream is not None else sys.stderr`.
 - Check behaviour, not type: a `runtime_checkable` `Protocol` instead of a concrete class.
-- Per-run state lives in a `ContextVar` or on the owning object behind a property, never in a module global.
+- Session state lives on the object that owns it (the `Session`, the `Tracker`), never in a module global.
 - Keep subclasses intact when building a copy: `obj.__class__(...)`, not the base class.
 - `cast` only where the type checker cannot follow, never to silence a real mismatch.
 - Small private helpers over long functions: a function does one thing and reads top to bottom.

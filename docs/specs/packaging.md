@@ -108,7 +108,10 @@ Build steps:
    `ENV SPYC_PYTHON=/opt/cpython/bin/python3.15 SPYC_CPYTHON_SRC=/opt/cpython-src PATH=/opt/spyc/bin:$PATH`,
    `USER spyc`, `WORKDIR /work`, `ENTRYPOINT ["spyc"]`, `CMD ["--help"]`.
 
-The image needs `--cap-add=SYS_PTRACE` to run, not to build. A script that writes files into `/work` writes them as
+The image needs `--cap-add=SYS_PTRACE` to run, not to build. Task 2 checks whether it is still needed: Docker 19.03
+and later allow `ptrace` in the default seccomp profile on kernels from 4.8, and tracing one's own child needs no
+capability (second review, not verified, no Docker there). If it is not needed, the flag leaves the README, the
+alias and the examples. A script that writes files into `/work` writes them as
 uid 1000; `--user "$(id -u):$(id -g)"` makes them the host user's. The cache does not depend on the user or on
 `HOME`, so it is found under any uid.
 
@@ -124,9 +127,9 @@ rc_spyc/
   _prepare.py        the Docker build step
   py.typed
   gdb/
-    __init__.py      main(): sets up the session and the commands
+    __init__.py      main(): sets up the session and the commands; imports gdb only inside main()
     commands.py  stepping.py  tracker.py  breakpoints.py  frames.py
-    cases.py  state.py  render.py  explain.py  explanations.json
+    cases.py  state.py  render.py  explain.py  explanations.json   never import gdb
 tests/
   conftest.py
   scripts/           scripts that integration tests run: loop.py, tracker.py, ...
@@ -195,7 +198,8 @@ Example: the image
   Given: the image built from the repository
   When: docker run --rm --cap-add=SYS_PTRACE spyc check
   Then every line is "ok"
-  And without --cap-add=SYS_PTRACE, checks 8 and 9 fail with the Docker fix
+  And without --cap-add=SYS_PTRACE, the result is recorded in task 2: either every line is still "ok" and the flag
+  is dropped, or checks 8 and 9 fail with the Docker fix
 ```
 
 ```

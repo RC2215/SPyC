@@ -30,7 +30,9 @@ measurements it rests on.
   the work, with a short explanation at each step.
 - **Real CPython, unchanged:** SPyC watches the interpreter from the outside and never changes what runs.
   Specialization, caches and the eval loop behave exactly as in a normal run. The one exception is a breakpoint:
-  the first instruction of a breakpoint line runs in its instrumented form, and the screen says so.
+  the first instruction of a breakpoint line runs in its instrumented form, and the screen says so. The build is
+  `-O0`, so C frames are larger: deep C recursion (`sorted` calling `__lt__` calling `sorted`) overflows the 8 MB
+  C stack at a depth of 200 to 400 (second review), earlier than an optimized build.
 - **Python first:** The user starts at the Python line and zooms in only when they ask for it.
 - **One command:** A Dockerfile builds everything SPyC needs. `pip install rc-spyc` is there for users with a local build.
 - **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper, except `cd`, which
@@ -275,6 +277,8 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 - macOS, Windows, Linux on aarch64, and Docker Desktop on macOS or Windows.
 - Attaching to a running process, threads, subinterpreters, free-threaded builds.
 - Reading from stdin (`input()`).
+- Stepping through the user's other modules: only the script file is stepped, and a module next to it runs without
+  stops.
 - C extensions beyond what their own debug info allows.
 - AI explanations at run time.
 
