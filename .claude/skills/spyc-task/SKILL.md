@@ -12,8 +12,10 @@ with the reasoning visible in separate commits.
 ## 1. Find the task
 
 Read `docs/roadmap.md` and find the row R means: a number, a branch name or a description.
-"The next task" is the first row whose branch does not exist on the remote yet and whose dependencies
-(the "Order and dependencies" section) are merged into `main`. If two rows fit, or a dependency is not merged,
+"The next task" is the first row whose work is not merged into `main` yet (check `git log origin/main`, not
+whether its branch exists: a merged branch may be deleted) and whose dependencies (the "Order and dependencies"
+section) are merged. A row whose branch already exists on the remote is work in progress: continue it, do not
+start it again. If two rows fit, or a dependency is not merged,
 say so and ask before starting: building on unmerged work makes the review harder for R.
 
 ## 2. Read before writing
@@ -21,7 +23,7 @@ say so and ask before starting: building on unmerged work makes the review harde
 Read these fully, because the rules in them are exact and R notices when they are not followed:
 
 - `CLAUDE.md`: the workflow, the definition of done, the commands and the boundaries between the
-  three interpreters.
+  two interpreters.
 - `docs/style.md`: how the code must look. The project must read as if RC2215 wrote it.
 - Every spec section the task's row links to, and the parts of `docs/design.md` they rely on.
 - The code already on `main` that the task touches or extends, to copy its patterns.
@@ -60,25 +62,28 @@ Turn each example in the task's spec sections into a test before writing the cod
 
 A behavior the spec describes without an example still gets a test.
 
-## 7. Implement
+## 7. Implement, then simplify
 
 Write the smallest code that makes the tests pass and meets the spec. Keep to the task's row:
 anything else that looks wrong goes in the final report, not in this branch, so each branch stays one goal.
 Do not build anything the design lists as out of scope.
 
-## 8. Check
+Then run `/simplify` and apply its findings. It comes before the checks, so that the code that is tested and
+reviewed is the code that is committed.
+
+## 8. Check and review
 
 Run the commands in `CLAUDE.md`: pre-commit and the unit tests, and for any change to the gdb side the integration
 tests with the spyc-gdb-tests skill. When something fails, rerun only what failed while fixing it, then the full set
 once at the end. Then run the change for real, as the definition of done asks:
-`spyc run --commands steps.txt tests/scripts/<script>.py`.
+`spyc run --commands steps.txt tests/scripts/<script>.py`. `--commands` arrives with roadmap task 9; before it,
+say that the real run is not possible yet instead of counting it as done.
 
 Then review the change for bugs with `/code-review` and fix what it finds. It looks for correctness problems,
-which `/simplify` does not, so the two do not replace each other.
+which `/simplify` does not, so the two do not replace each other. If the fixes change code, run `/simplify` on them
+and rerun the tests they touch.
 
-## 9. Simplify, then commit
-
-After every code change, run `/simplify` and apply its findings before committing.
+## 9. Commit
 
 Each major change is its own commit, so R can review the steps one by one, for example:
 the spec fix, the tests, the implementation, a follow-up the review asked for.

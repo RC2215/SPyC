@@ -6,6 +6,7 @@ description: "Use after every commit on the SPyC repository to check whether the
 # Keep the SPyC docs in step with the code
 
 Run this after every commit of a task on the SPyC repository (`rc2215/spyc`), before pushing.
+Not after its own docs commit: that commit only follows the code, so checking it again finds nothing new.
 The goal: no document in the repository says something the code no longer does.
 
 ## 1. Collect what changed
@@ -28,6 +29,7 @@ For each item, search the docs for every mention (`grep -rn` on the name, the ol
 | `README.md` | Key Features, Requirements, Installation, Usage Example, the limits, the SPyC to CPython table: user-facing content only |
 | `CLAUDE.md` | Commands, Layout and the import boundary table, Definition of done |
 | `docs/style.md` | Tooling and CI, Tests, any rule the code now follows differently |
+| `.claude/skills/*/SKILL.md` | Commands, paths, roadmap task numbers, spec section names and checks the skills name |
 
 Also check:
 - Every relative link and `#anchor` in the touched docs still resolves.
