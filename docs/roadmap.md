@@ -4,7 +4,7 @@ The order in which SPyC v1 and v1.1 are built ([design: scope](design.md#scope-f
 names; the spec's examples for those sections become the task's tests. A task is done when the definition of done in
 [CLAUDE.md](../CLAUDE.md) holds.
 
-Sizes are in sessions of about one hour of RC2215's time (planning, review and running it): **S** one session,
+Sizes are in sessions of about one hour of the maintainer's time (planning, review and running it): **S** one session,
 **M** two or three, **L** four or five.
 
 ## M1: walking skeleton
@@ -53,7 +53,7 @@ landings, the concepts and the skip entries.
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
 | 22 | `claude/explanations-checks` | `explain.py`, the file schema, the schema, symbol, evidence and review checks, the coverage report, `tools/explanations/inventory.py` and `show.py` | [explanations: file, checks, interface](specs/explanations.md#file) | M |
-| 23 | `claude/explanations-style` | The first ten entries, for RC2215 to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
+| 23 | `claude/explanations-style` | The first ten entries, for the maintainer to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
 | 24 | `claude/explanations-reach` | The corpus, `landings.py`, and the reach check | [explanations: what is covered, checks](specs/explanations.md#what-is-covered) | M |
 | 25 | `claude/explanations-batch-N` | Three batches of about 30 entries, each with its two reviews | [explanations: writing and review](specs/explanations.md#writing-and-review) | M each |
 
@@ -62,7 +62,7 @@ landings, the concepts and the skip entries.
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
 | 26 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (Docker only, stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
-| 27 | `claude/release-0.1.0` | `CHANGELOG.md`, started with 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+| 27 | `claude/release-0.1.0` | `CHANGELOG.md`, started with 0.1.0, the version, then the maintainer tags `v0.1.0` | [design: release](design.md#release) | S |
 
 ## v1.1: the rest of the design
 
@@ -77,9 +77,9 @@ Planned in detail after 0.1.0, from the same specs, in this order:
 | `claude/wide-layout` | The wide layout | [state-and-render: layout](specs/state-and-render.md#layout) |
 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) |
 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) |
-| `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) |
+| `claude/publish` | `publish.yaml` with trusted publishing. The maintainer sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) |
 | `claude/explanations-batch-N` | The remaining entries, and the coverage check as a gate | [explanations](specs/explanations.md) |
-| `claude/release-0.2.0` | `CHANGELOG.md` for 0.2.0, the version, then RC2215 tags `v0.2.0` | [design: release](design.md#release) |
+| `claude/release-0.2.0` | `CHANGELOG.md` for 0.2.0, the version, then the maintainer tags `v0.2.0` | [design: release](design.md#release) |
 
 ## Order and dependencies
 

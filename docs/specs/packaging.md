@@ -165,7 +165,7 @@ a `concurrency` group that cancels older runs of the same ref, `timeout-minutes`
 
 Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. Task 2 checks it in the
 `gdb` job by running checks 8 and 9 of the table above by hand, with gdb in the image, since `spyc check` comes in
-v1.1; if they do not, the `gdb` job needs another runner, which RC2215 decides.
+v1.1; if they do not, the `gdb` job needs another runner, which the maintainer decides.
 
 ## Release
 

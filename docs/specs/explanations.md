@@ -104,7 +104,7 @@ re-check.
    `_PyLong_CheckExactAndCompact`) is not a *small* int (the cache of -5 to 1024, `_PY_NSMALLPOSINTS` is 1025), and an
    *immortal*, a *borrowed* and a *deferred* reference are three different things. An entry is kept when both agree; it is rewritten once when one does
    not, and dropped when it fails again, leaving the code to speak for itself.
-3. RC2215 reviews the first ten entries to set the style, before the first batch is merged.
+3. The maintainer reviews the first ten entries to set the style, before the first batch is merged.
 4. The start screen's footer says once: `Explanations were written with AI and checked against the CPython source.
    Report a wrong one: https://github.com/RC2215/SPyC/issues`.
 

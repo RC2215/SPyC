@@ -262,7 +262,7 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
   definition in the source of the exact build. An integration test runs each snippet and verifies that the symbol is reached.
   Two independent reviews check each entry against the source; an entry is kept only when both agree,
   and an entry that fails twice is dropped and the code is shown alone. See [explanations.md](specs/explanations.md).
-- RC2215 reviews the first ten entries to set the style. The tool says that the explanations were written with AI and
+- The maintainer reviews the first ten entries to set the style. The tool says that the explanations were written with AI and
   checked against the source, and links to issue reporting.
 
 ## Scope for v1
@@ -396,12 +396,12 @@ independent reviews. No AI at run time: answers must be correct, the same for ev
 
 ### 10. Package name `rc-spyc`
 
-`spyc` is taken on PyPI. Following the `rc-` prefix of RC2215's packages, the distribution is `rc-spyc`,
+`spyc` is taken on PyPI. Following the `rc-` prefix of the maintainer's packages, the distribution is `rc-spyc`,
 the import is `rc_spyc`, and the command is `spyc`.
 
 ### 11. Every change through a reviewed PR
 
-`main` is protected by convention. Claude works on branches and RC2215 merges.
+`main` is protected by convention. Claude works on branches and the maintainer merges.
 
 ### 12. v1 is a walking skeleton; v1.1 completes the design
 

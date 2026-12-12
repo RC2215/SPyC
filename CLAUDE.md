@@ -2,7 +2,7 @@
 
 Guidance for Claude when working on SPyC.
 
-> **NEVER create a pull request unless RC2215 explicitly asks for one.**
+> **NEVER create a pull request unless the maintainer explicitly asks for one.**
 > Commit to a branch, push the branch, and stop. Pushing a branch is never a request to open a PR.
 
 ## What SPyC is
@@ -19,18 +19,18 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 
 - [docs/design.md](docs/design.md) describes the architecture, the v1 scope and the settled decisions.
 - Do not reopen a decision listed in its Decisions section unless it is strictly needed. If it is, raise it with
-  RC2215, explain why, and let RC2215 decide. Never change a decision on your own.
+  the maintainer, explain why, and let the maintainer decide. Never change a decision on your own.
 - A change that alters the architecture, the scope or a decision updates the design doc first, in the same PR.
 - Anything listed as out of scope for v1 is not built, even partially, without an updated design doc.
 
 ## Workflow
 
 - `main` is protected by convention. Never commit or push to it.
-- Do not create a PR unless RC2215 explicitly asks for one (see the note at the top).
+- Do not create a PR unless the maintainer explicitly asks for one (see the note at the top).
 - One goal per branch and, when asked, one PR per goal. Keep PRs small and reviewable.
 - Branch names are `claude/<short-task-description>`: lowercase, hyphen-separated, a few words that say what the task is,
   e.g. `claude/instruction-tracker`, `claude/value-stack-pane`. No ids, dates or random suffixes.
-- RC2215 reviews and merges every PR. Never merge.
+- The maintainer reviews and merges every PR. Never merge.
 - Every code change comes with tests. A PR with red CI is not done.
 
 ### Commit messages
@@ -42,9 +42,9 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 
 ### Pull requests
 
-- Review first, squash later. Each major change goes in its own new commit, so RC2215 can review it on its own.
+- Review first, squash later. Each major change goes in its own new commit, so the maintainer can review it on its own.
   Small corrections to a commit under review are amended into it.
-- Once RC2215 approves, squash the branch into one commit and push with `--force-with-lease`.
+- Once the maintainer approves, squash the branch into one commit and push with `--force-with-lease`.
   An approved PR holds exactly one commit, so the history on `main` reads one change at a time.
 - The description covers only the changes, written as a developer would: what changed and why, and what to check.
 - No attribution: no "Requested by" line, no project-thread link, no "Generated with Claude Code" footer.
@@ -52,10 +52,10 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 ## Working on a task
 
 - **Plan bigger changes first.** A bigger change touches more than one module, the public API, the design doc
-  or a dependency. Post a short plan and wait for RC2215 before writing code.
+  or a dependency. Post a short plan and wait for the maintainer before writing code.
 - **Stay in scope.** Do only what the task asks. No unrelated refactors, no extra features.
   Ask before adding a dependency.
-- **When unsure, ask.** Ask RC2215 instead of guessing. Never guess CPython internals:
+- **When unsure, ask.** Ask the maintainer instead of guessing. Never guess CPython internals:
   check the CPython source at the exact tag of the supported build.
 - **No `CHANGELOG.md` yet.** It is added with the first release (task 27 of the roadmap), in the
   [Keep a Changelog](https://keepachangelog.com) format. Until then, do not create or update one.

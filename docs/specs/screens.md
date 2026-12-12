@@ -1,7 +1,7 @@
 # Screens
 
 The approved screens, as text, at 100 columns and without colors. They are the reference for
-[state-and-render.md](state-and-render.md); the colored mock-ups were reviewed by RC2215 before the specs were written.
+[state-and-render.md](state-and-render.md); the colored mock-ups were reviewed by the maintainer before the specs were written.
 The script is `tests/scripts/loop.py`:
 
 ```python
