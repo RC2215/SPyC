@@ -118,6 +118,7 @@ hardware watchpoints, and Pygments.
 ## Architecture
 
 Everything runs in one gdb process. SPyC adds its commands to gdb's own console and draws the screen from there.
+[architecture.md](architecture.md) maps every module and the data flow between them.
 
 ```
  launcher (any Python >= 3.10)          gdb's embedded Python                debug CPython

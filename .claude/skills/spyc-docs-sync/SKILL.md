@@ -23,6 +23,7 @@ For each item, search the docs for every mention (`grep -rn` on the name, the ol
 | Document | Check |
 |---|---|
 | `docs/design.md` | Goals, Zoom levels, Screen, Architecture, Components, Scope for v1 / v1.1, Testing, Release, Decisions |
+| `docs/architecture.md` | The diagram, the flow of one command and the boundaries: every module, arrow and import rule matches the code |
 | `docs/decisions/*.md` | The record of any decision the change touches: its consequences still hold. Never change the decision itself |
 | `docs/specs/*.md` | The spec of the touched part: its Interface (names, signatures, return types), its Errors table, its Examples, and any measured numbers |
 | `docs/specs/README.md` | The specs index and the spikes table |
