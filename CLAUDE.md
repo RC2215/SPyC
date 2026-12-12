@@ -77,6 +77,7 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 poetry install                         # set up the environment
 poetry run pre-commit run --all-files  # ruff check, ruff format, mypy, poetry checks
 poetry run pytest                      # unit tests
+poetry run pytest --cov                # unit tests with the coverage gate, as CI runs them
 poetry run pytest -m gdb               # integration tests, run inside the Docker image
 ```
 

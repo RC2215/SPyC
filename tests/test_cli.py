@@ -1,6 +1,7 @@
-import subprocess
+import importlib
+import importlib.metadata
 import sys
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
 import pytest
 
@@ -19,9 +20,11 @@ def test_no_arguments_prints_help(capsys):
     assert capsys.readouterr().out.startswith('usage: spyc')
 
 
-def test_package_imports_without_metadata(pytestconfig):
-    code = 'import rc_spyc.exceptions; print(rc_spyc.exceptions.SpycException.__name__)'
-    root = pytestconfig.rootpath
-    command = [sys.executable, '-S', '-c', code]
-    result = subprocess.run(command, check=False, capture_output=True, text=True, cwd=root)
-    assert result.stdout == 'SpycException\n', result.stderr
+def test_package_imports_without_metadata(monkeypatch):
+    def missing(name):
+        raise PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, 'version', missing)
+    for name in ('rc_spyc', 'rc_spyc.exceptions'):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    assert importlib.import_module('rc_spyc.exceptions').SpycException.__name__ == 'SpycException'

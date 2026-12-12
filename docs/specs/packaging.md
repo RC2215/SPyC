@@ -162,7 +162,7 @@ a `concurrency` group that cancels older runs of the same ref, `timeout-minutes`
 | Workflow | Runs on | Jobs |
 |---|---|---|
 | `pre-commit.yaml` | pull requests, pushes to `main` | `pre-commit run --all-files` |
-| `tests.yaml` | pull requests, pushes to `main` | `unit`: `poetry install` and `poetry run pytest`, on Python 3.10 to 3.15; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
+| `tests.yaml` | pull requests, pushes to `main` | `unit`: `poetry install` and `poetry run pytest --cov`, on Python 3.10 to 3.15, failing under 90% line and branch coverage; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
 | `publish.yaml` | tags `v*` | `poetry build`, then publish to PyPI with trusted publishing (`id-token: write` in that job only, environment `pypi`) |
 
 Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. Task 2 checks it in the

@@ -126,6 +126,9 @@ def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) ->
   Actions pinned to a SHA with a version comment, `permissions: contents: read`, a `concurrency` group,
   `timeout-minutes`, and `persist-credentials: false` on checkout.
 - The test matrix covers every supported Python for the launcher and the unit tests.
+- The unit job enforces 90% line and branch coverage with pytest-cov (`[tool.coverage]` in `pyproject.toml`).
+  Only the modules that import `gdb` and the scripts run by the target interpreter are omitted: the gdb job covers
+  them. Everything else is measured, including the pure modules under `rc_spyc/gdb/`.
 - A separate `gdb` job builds the Docker image, keeps it in the Actions cache, and runs the integration tests in it.
 
 ## Docs

@@ -29,6 +29,7 @@ classifiers = [
 ruff = "^0.17.7"
 mypy = "^2.4.1"
 pytest = "^9.2.0"
+pytest-cov = "^7.1.0"
 hypothesis = [
     { version = "^6.173.2", python = ">=3.11" },
     { version = "~6.168.5", python = "<3.11" },
@@ -55,6 +56,25 @@ strict = true
 testpaths = ["tests"]
 addopts = "-m 'not gdb'"
 markers = ["gdb: runs a script under gdb, inside the Docker image"]
+
+[tool.coverage.run]
+source = ["rc_spyc"]
+branch = true
+omit = [
+    "rc_spyc/_cases_gen.py",
+    "rc_spyc/_prepare.py",
+    "rc_spyc/gdb/__init__.py",
+    "rc_spyc/gdb/breakpoints.py",
+    "rc_spyc/gdb/commands.py",
+    "rc_spyc/gdb/frames.py",
+    "rc_spyc/gdb/stepping.py",
+    "rc_spyc/gdb/tracker.py",
+]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
 
 [build-system]
 requires = ["poetry-core"]
