@@ -1,0 +1,37 @@
+# SPyC Specifications
+
+The detailed design of each part of SPyC. [docs/design.md](../design.md) says what SPyC is and why;
+these specs say exactly how each part works, so that each roadmap task can be built from one section.
+
+| Spec | Part |
+|---|---|
+| [tracker.md](tracker.md) | Following the interpreter one instruction at a time, across calls, returns and generators |
+| [breakpoints.md](breakpoints.md) | `pybreak` and `continue` at native speed |
+| [frames.md](frames.md) | Reading Python locations, instructions, the value stack and the call stack |
+| [cases.md](cases.md) | The bytecode metadata generated from `Python/bytecodes.c`, and the C line mapping |
+| [stepping.md](stepping.md) | The commands of the four zoom levels |
+| [state-and-render.md](state-and-render.md) | `DebuggerState` and the screen |
+| [explanations.md](explanations.md) | The explanation data, its schema and its checks |
+| [packaging.md](packaging.md) | The launcher, `spyc check`, the Dockerfile, CI and publishing |
+
+## Conventions
+
+- **Facts, not guesses.** Every statement about CPython internals was checked in the source of the supported build
+  (3.15.3) or measured in a spike. Each spec names the spike it rests on.
+- **Examples are tests.** Each `Example` block states an input and the exact expected result.
+  The task that builds the section turns each one into a test, unit or `@pytest.mark.gdb`.
+- **Names are final.** Module, class and command names used here are the ones the code uses.
+- **Version-specific facts are marked** with *(3.15)*. They are the places to check when moving to a new CPython.
+
+## Spikes
+
+Measured on CPython 3.15.3 built with `-O0 -g3` and gcc, gdb 15.1, Ubuntu 24.04, x86_64.
+
+| Spike | Question | Result |
+|---|---|---|
+| S0 | Does `sys.monitoring` change what runs? | Yes. LINE events run each line's first instruction in its generic form; INSTRUCTION events do it for every instruction |
+| S1 | Can two watchpoints follow calls, returns, generators, callbacks and exceptions? | Yes, with no stop inside non-script code |
+| S2 | Can `continue` reach a breakpoint at native speed? | Yes. 1,000,000 loop iterations to a breakpoint in 0.28 s (0.25 s without gdb) |
+| S3 | Can the value stack be read and decoded? | Yes, including tagged ints, borrowed references and NULL |
+| S4 | Can generated C lines be mapped back to `bytecodes.c`? | Every generated line that has a source line matches it; the rest is generator scaffolding |
+| S5 | Where does `cdive` land? | On the called C function for `CALL` (`builtin_len`, `list_sort`, `math_sqrt`, ...) and on the first real helper otherwise |
