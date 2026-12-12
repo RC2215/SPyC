@@ -65,20 +65,11 @@ alias spyc='docker run -it --rm --cap-add=SYS_PTRACE -v "$PWD:/work" spyc'
 
 ## Usage Example
 
-```python
-# loop.py
-total = 0
-for i in range(5):
-    total += i
-print(total)
-```
+<p align="center">
+  <img src="docs/images/demo.gif" alt="Stepping into a Python line with SPyC" width="769">
+</p>
 
-```bash
-spyc run loop.py                          # step interactively
-spyc run --commands steps.txt loop.py     # run the commands in steps.txt and print each screen
-```
-
-Then zoom in and out with these commands. An empty line repeats the last one.
+Zoom in and out with these commands. An empty line repeats the last one.
 
 | Command | Alias | What it does |
 |---|---|---|
