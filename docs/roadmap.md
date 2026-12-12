@@ -64,9 +64,10 @@ Goal: SPyC works outside Docker too, and is published.
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
 | 27 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
-| 28 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the limits (stdin, threads, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
-| 29 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
-| 30 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+| 28 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
+| 29 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the limits (stdin, threads, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 30 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
+| 31 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
 
 ## Order and dependencies
 
@@ -76,7 +77,7 @@ Goal: SPyC works outside Docker too, and is published.
 - M3 needs the C level (task 17) for the corpus landings; task 23 can start any time after task 5.
 - `spyc check` (task 27) waits for M4: inside the Docker image every requirement is already met, so it serves only
   users with their own build, who come with the PyPI release.
-- Totals, at the sizes above: M1 about 37 sessions, M2 about 32, M3 about 30, M4 about 8. At one session a day,
+- Totals, at the sizes above: M1 about 37 sessions, M2 about 32, M3 about 30, M4 about 9. At one session a day,
   v0.1.0 is about five months away.
 
 ## Keeping the design current

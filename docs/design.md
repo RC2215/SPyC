@@ -161,7 +161,8 @@ Some virtual machines and emulators do not provide them: `spyc check` reports it
 
 `rc_spyc/cli.py`, built with argparse. Entry point `spyc`.
 
-- `spyc run SCRIPT [ARGS]...` starts a session.
+- `spyc run SCRIPT [ARGS]...` starts a session; `spyc run -c CODE [ARGS]...` runs code given on the command line,
+  as `python -c` does.
 - `--python` and `SPYC_PYTHON` select the debug CPython. The Docker image sets them.
 - `--cpython-src` and `SPYC_CPYTHON_SRC` select the matching CPython source tree.
 - `--commands FILE` runs a scripted session.
@@ -251,7 +252,7 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 **In:**
 
 - Linux on x86_64, natively or in Docker on Linux. The latest stable CPython only: 3.15.3 today.
-- `spyc run` of a single script with arguments, `--commands`, and `spyc check`.
+- `spyc run` of a single script with arguments, or of code given with `-c`, `--commands`, and `spyc check`.
 - The four zoom levels, `pyreturn`, `pybreak` and `continue`, with the screen described above.
 - The explanations, with their checks.
 - The Dockerfile and the PyPI package.

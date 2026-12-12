@@ -8,6 +8,7 @@ The launcher (`rc_spyc/cli.py`), `spyc check`, the Docker image, the tests' layo
 
 ```
 spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [-v] SCRIPT [ARGS...]
+spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [-v] -c CODE [ARGS...]
 spyc check [--python PATH] [--cpython-src DIR] [-v]
 spyc --version
 ```
@@ -16,12 +17,16 @@ spyc --version
 |---|---|---|
 | `--python` | `$SPYC_PYTHON` | The debug CPython. Required outside the Docker image |
 | `--cpython-src` | `$SPYC_CPYTHON_SRC`, else the target's `sysconfig` `abs_srcdir` | Its source tree |
+| `-c` | none | Run `CODE` instead of a script, as `python -c` does. Exclusive with `SCRIPT` |
 | `--commands` | none | Run a scripted session ([stepping.md](stepping.md#scripted-sessions)) |
 | `-v` | off | Log to stderr; `-vv` adds gdb's own messages |
 
 ### spyc run
 
-1. Check that `SCRIPT` exists, and resolve `--python` and `--cpython-src`.
+1. Check that `SCRIPT` exists, and resolve `--python` and `--cpython-src`. With `-c`, `CODE` is written in UTF-8 to
+   `code.py` in the session's temporary directory (step 5) and that file is the script. Everything after that is the
+   same: line numbers, breakpoints and the panes refer to the lines of `CODE`, and the Python pane names it
+   `<string>`. Unlike `python -c`, `sys.argv[0]` is that file's path, not `'-c'`; the README says so.
 2. Ask the target about itself: run `PYTHON -I -c CODE`, where `CODE` prints, as JSON, `sys.version_info`,
    `sys.executable` and the `sysconfig` values `abs_srcdir`, `CONFIG_ARGS`, `CFLAGS`, `Py_DEBUG`,
    `Py_GIL_DISABLED` and `_Py_TAIL_CALL_INTERP`.
@@ -197,4 +202,13 @@ Example: gdb finds the package
   Given: rc-spyc installed in a venv whose Python is not gdb's
   When: spyc run --commands steps.txt loop.py
   Then the session runs, importing rc_spyc.gdb from the venv's site-packages
+```
+
+```
+Example: code on the command line
+  When: spyc run --commands steps.txt -c "total = 0
+  for i in range(3):
+      total += i"
+  And steps.txt holds "pn" three times
+  Then the Python pane is titled "Python · <string>:3" after the third pystep
 ```
