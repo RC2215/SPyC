@@ -213,7 +213,7 @@ Some virtual machines and emulators do not provide them: `spyc check` reports it
 
 - The Python location from `instr_ptr` and the code's line table.
 - The value stack, from the eval loop's `stack_pointer` down to the frame's stack base, with each `_PyStackRef`
-  decoded: tagged ints, borrowed references and NULL.
+  decoded: tagged ints, immortal and borrowed references, and NULL.
 - The mixed call stack: gdb frames, with the Python frames each eval loop frame runs.
 
 This module and the generated metadata are the only places that know a CPython version's internals.

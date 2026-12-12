@@ -17,11 +17,14 @@ Rests on spikes S1 and S3 (see [README](README.md#spikes)).
 | Offset, in code units | `(instr_ptr - code->co_code_adaptive) / sizeof(_Py_CODEUNIT)` |
 | Opcode and oparg | `instr_ptr->op.code`, `instr_ptr->op.arg` |
 | Stack base | `&frame->localsplus[code->co_nlocalsplus]` |
-| Stack top | the `stack_pointer` local of the `_PyEval_EvalFrameDefault` C frame running `frame` |
+| Stack top | at an instruction start, the `stack_pointer` local of the `_PyEval_EvalFrameDefault` C frame running `frame`; at any other stop, `frame->stackpointer` |
 | Previous frame | `frame->previous` |
 
 The `stack_pointer` local is readable because the build uses `-O0`. At a C-level stop below the eval loop, gdb selects
-the eval loop's C frame to read it.
+the eval loop's C frame to read it. Away from an instruction start the C locals can be stale: right after a frame
+push, the eval loop's `frame` local is still the caller and `stack_pointer` is the caller's, and at `ceval.c:1336`
+`stack_pointer` is not assigned yet. Measured in the second review: depths of -17, -745304 and 16812668 from the C
+local at such stops, and the right depth every time from `frame->stackpointer`, which the push code stores.
 
 ### Line numbers
 
@@ -33,7 +36,9 @@ for the session.
   `except` clause it belongs to: the line of the next instruction that has one. When none follows (the cleanup
   `COPY`, `POP_EXCEPT`, `RERAISE` at the end of a code object), it keeps the frame's last shown line.
   `PyLocation.handler` is set in both cases.
-- `RESUME` at offset 0 has the `def` line. `pystep` never stops on it (see [stepping.md](stepping.md)).
+- `RESUME` at offset 0 has the `def` line in a function, and line 0 in module code. Line 0 is never shown: the
+  Python pane takes the first line of the script instead. `pystep` never stops on `RESUME`
+  (see [stepping.md](stepping.md)).
 
 ## Instructions of a line
 
@@ -53,7 +58,9 @@ The Bytecode pane lists every instruction whose offset falls in the current line
 ### Arguments
 
 The argument column follows `dis`. The metadata records the target CPython's own `dis` tables (`hasname`,
-`hasconst`, `haslocal`, `hasjump`, `hasfree`, `cmp_op`, `_nb_ops`), never gdb's Python's.
+`hasconst`, `haslocal`, `hasjump`, `hasfree`, `cmp_op`, `_nb_ops`), never gdb's Python's. *(3.15)* None of the 91
+specialized opcodes is in these tables, so every kind is looked up by the family head: `LOAD_ATTR_SLOT` takes its
+argument as `LOAD_ATTR` does.
 
 | Kind | Shown as | Example |
 |---|---|---|
@@ -63,7 +70,7 @@ The argument column follows `dis`. The metadata records the target CPython's own
 | `LOAD_SMALL_INT` | the oparg | `LOAD_SMALL_INT 3` |
 | `BINARY_OP` family | the operator symbol from `_nb_ops` | `BINARY_OP_ADD_INT +=` |
 | `COMPARE_OP` family | the operator from `cmp_op[oparg >> 5]` | `COMPARE_OP <` |
-| Jump | the target as "to `FOR_ITER`" or "to line N" | `JUMP_BACKWARD to FOR_ITER` |
+| Jump | the target as "to OPNAME", with the target's current name, or "to line N" | `JUMP_BACKWARD_NO_JIT to FOR_ITER_RANGE` |
 | Anything else | the oparg | `CALL 1` |
 
 ## Value stack
@@ -76,17 +83,34 @@ Values from the top of the stack down to the stack base, read as `_PyStackRef`.
 |---|---|---|
 | `bits & 3 == 3` | Tagged small int, value `bits >> 2` (arithmetic shift) | `int 2` |
 | `bits & ~3 == 0` | NULL: `PyStackRef_NULL_BITS` is `Py_TAG_REFCNT`, 1 (`pycore_stackref.h:467`). `PyStackRef_ERROR` (2) never stays on the stack | `NULL` |
-| otherwise | Object at `bits & ~3`; `bits & 1` means not owned by the stack: borrowed, deferred or immortal (`None`, `True`, small ints) | type and repr, "borrowed" in the detail line |
+| otherwise | Object at `bits & ~3`; `bits & 1` means the stack does not own a counted reference | type and repr, then "immortal" or "borrowed" |
+
+*(3.15)* References to immortal objects always carry the tag bit (`pycore_stackref.h`: "References to immortal
+objects always have their tag bit set"), even a new reference that `LOAD_NAME` just made. So a tagged value whose
+object is immortal (`(int32_t)ob_refcnt < 0`, `_Py_IsImmortal` in `Include/refcount.h`) is shown as **immortal**:
+`None`, `True`, the small-int cache from -5 to 1024. Only the other tagged values are **borrowed**. S3's
+`int 2 (borrowed)` was in fact an immortal small int.
 
 The order of the tests matters: the tagged-int test comes first, because a tagged int also has bit 0 set.
 
 Verified in S3 at `BINARY_OP_ADD_INT` in `total += i` with `i = 2`:
-`[int 2 (borrowed), int 1 (borrowed), NULL, range_iterator]`, top first.
+`[int 2, int 1, NULL, range_iterator]`, top first, both ints tagged. Both are immortal small ints, so both are shown
+as `immortal`.
 
 ### Labels
 
 Labels come from the stack effects in the metadata ([cases.md](cases.md#stack-effect-of-an-instruction)), which
 depend on `oparg`, so `Instruction` carries it.
+
+For a specialized instruction, the stack effect is the family head's whenever the counts differ: a specialization
+replaces its head in place and deoptimizes back to it, so its visible effect is the head's. *(3.15)* Thirteen
+specializations that push a frame end in `_PUSH_FRAME (new_frame -- )` and so have no outputs of their own:
+`CALL_PY_EXACT_ARGS`, `CALL_PY_GENERAL`, `CALL_BOUND_METHOD_EXACT_ARGS`, `CALL_BOUND_METHOD_GENERAL`,
+`CALL_ALLOC_AND_ENTER_INIT`, `CALL_KW_PY`, `CALL_KW_BOUND_METHOD`, `CALL_EX_PY`, `BINARY_OP_SUBSCR_GETITEM`,
+`LOAD_ATTR_PROPERTY`, `LOAD_ATTR_GETATTRIBUTE_OVERRIDDEN`, and `FOR_ITER_GEN` and `SEND_GEN`, which lack `next` and
+`retval`. With the head's effect (`CALL (callable, self_or_null, args -- res)`), the callee's return value is labeled
+`res` and marked new when the caller resumes. A specialization's own names are used only where its counts match the
+head's (`BINARY_OP_ADD_INT (left, right -- res)`).
 
 The session keeps, for each frame it has stopped in, a list of labels parallel to that frame's stack, bottom first.
 At each instruction stop in frame `F`, where `P` is the previous instruction that ran **in `F`**:
@@ -118,13 +142,16 @@ Reprs are built from memory with `libpython.py` (`proxyval`), never by calling `
 
 The Python pane shows the current frame's locals in one line, with `libpython.py`'s `iter_locals()` and the same
 repr rules: `locals: total = 1, i = 2`. At module level, the module's globals that the script assigned are shown
-instead: names from the module code's `co_names` that exist in the globals dict.
+instead: names from the module code's `co_names` that exist in the globals dict, leaving out modules, functions and
+classes, which would crowd the line.
 
 ## Mixed call stack
 
 Newest first. gdb's C frames are walked from the newest; each `_PyEval_EvalFrameDefault` C frame is replaced by
-itself followed by the Python frames it runs (from its `frame` local, following `previous` while the owner is not the
-interpreter's entry frame). Then:
+itself followed by the Python frames it runs. The Python frames come from the `tstate->current_frame` chain,
+following `previous`, split at each entry frame (`owner == FRAME_OWNED_BY_INTERPRETER`) between the eval loop C
+frames from newest to oldest; never from an eval loop's `frame` local, which is stale right after a frame push.
+Then:
 
 - C frames whose source is under `Include/` (inline helpers) are hidden.
 - Everything below the outermost frame of the script (the interpreter's startup, `runpy`, `main`) is cut.
@@ -177,7 +204,7 @@ Example: value stack at an add
   Given: tests/scripts/loop.py (total = 0 / for i in range(3): / total += i / print(total)), third iteration
   When: opstep reaches BINARY_OP_ADD_INT
   Then value_stack() is, top first:
-    right int 2 consumed, left int 1 consumed, null_or_index NULL, iter range_iterator
+    right int 2 immortal consumed, left int 1 immortal consumed, null_or_index NULL, iter range_iterator
 ```
 
 ```
@@ -208,4 +235,23 @@ Example: mixed call stack after cdive
   Given: tests/scripts/loop.py, cdive at BINARY_OP_ADD_INT
   Then call_stack() is
     c longobject.c _PyCompactLong_Add, c generated_cases.c.h _PyEval_EvalFrameDefault, py loop.py:3 <module>
+```
+
+```
+Example: a value returned from a specialized call
+  Given: def add(a, b): return a + b, then x = add(1, 2) run three times in a loop
+  When: on the third call, opstep to STORE_NAME x after add returns
+  Then the CALL is CALL_PY_EXACT_ARGS, and the top value is res int 3, marked new
+```
+
+```
+Example: immortal and borrowed
+  Given: x = 1; y = 1000001; z = x + y, at the BINARY_OP of x + y
+  Then the value int 1 shows "immortal", and the value int 1000001 shows neither "immortal" nor "borrowed"
+```
+
+```
+Example: stack top after a call
+  Given: the add() script, opstep from CALL into add
+  Then the stop is RESUME in add, the value stack is empty, and the call stack's top Python frame is add
 ```

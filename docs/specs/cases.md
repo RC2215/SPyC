@@ -100,6 +100,10 @@ that named it. For `BINARY_OP_ADD_INT`, `_GUARD_TOS_INT` calls the top `value` a
 Validated in S4b: the net effect equals the target's `dis.stack_effect()` for every generic instruction with opargs
 0, 1, 2, 3 and 257: 450 cases, no mismatch.
 
+For specialized instructions the simulation is not enough: thirteen that push a frame end in `_PUSH_FRAME` and have
+no outputs. `stack_effect()` therefore returns the family head's effect when the counts differ
+([frames.md](frames.md#labels)).
+
 ## C line mapping
 
 `generated.lines` maps a line of `generated_cases.c.h` to `[owner, part, source_line]`: the instruction (or label)

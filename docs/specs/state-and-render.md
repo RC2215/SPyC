@@ -41,7 +41,8 @@ class StackValue:
     consumed: bool          # an input of the current instruction that it does not keep
     kept: bool              # an input of the current instruction that it passes through
     new: bool               # an output of the previous instruction in this frame
-    borrowed: bool
+    immortal: bool          # an immortal object: None, True, a cached small int
+    borrowed: bool          # tagged, not owned by the stack, and not immortal
 
 
 @dataclass(frozen=True)
@@ -132,7 +133,8 @@ lines, at most 15 as a window. Under the pane, the explanation of the current mi
 
 Title `Value stack · BINARY_OP_ADD_INT (left, right -- res)`, or at the `c` level
 `Value stack (at the start of BINARY_OP_ADD_INT)` ([frames.md](frames.md#labels)). One row per value, top first: marker `▶` for consumed
-values, the label, the type, the repr, and `← consumed` (red) or `← new` (green). `NULL` has no repr.
+values, the label, the type, the repr, `immortal` or `borrowed` (dim) when set, and `← consumed` (red) or `← new`
+(green). `NULL` has no repr.
 At most 10 rows, then `... N more`. An empty stack shows `(empty)`.
 
 ### Call stack
@@ -211,7 +213,7 @@ Example: bytecode level
   Given: the state at BINARY_OP_ADD_INT, level bytecode
   Then the Bytecode pane has 5 rows, the third marked, with "specialized from BINARY_OP"
   And the C title ends with "_GUARD_TOS_INT + _GUARD_NOS_INT + _BINARY_OP_ADD_INT + _POP_TOP_INT ×2"
-  And the Value stack rows are right int 2 consumed, left int 1 consumed, null_or_index NULL, iter range_iterator
+  And the Value stack rows are right int 2 immortal consumed, left int 1 immortal consumed, null_or_index NULL, iter range_iterator
 ```
 
 ```
