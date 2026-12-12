@@ -11,7 +11,7 @@ candidates:
 
 | Kind | Key | Count (3.15.3) | Shown under |
 |---|---|---|---|
-| `instruction` | Opcode name: base and specialized | 133 base, 91 specialized | Bytecode |
+| `instruction` | Opcode name: generic and specialized, as in the metadata's `instructions` (pseudo-ops excluded) | 122 generic, 91 specialized, plus `INSTRUMENTED_LINE` | Bytecode |
 | `uop` | Micro-op name, only where it says more than its instruction | up to 243 | C, in the eval loop |
 | `macro` | A C macro or helper that recurs in `bytecodes.c` (`EXIT_IF`, `DEOPT_IF`, `PyStackRef_CLOSE`, ...) | 52 | C, when the current line uses it |
 | `function` | A C function `cdive` lands on often | about 40 | C, in that function |
@@ -83,7 +83,7 @@ from the local source tree, for writing and reviewing.
 | Symbols | unit, with the CPython source | The key is not an instruction or micro-op of the metadata, not a macro defined in the tree, or not a C function defined in the tree |
 | Evidence | unit, with the CPython source | No line of `file` has the fingerprint |
 | Reach | `@pytest.mark.gdb` | Running the snippet under SPyC never reaches `reaches` (an instruction start, or a breakpoint on the C function) |
-| Coverage | unit, with the CPython source | A base or specialized instruction of the build has no entry |
+| Coverage | unit, with the CPython source | A generic or specialized instruction of the metadata has no entry. `CACHE`, `RESERVED` and `ENTER_EXECUTOR` (never run in this build) are exempt |
 | Reviews | unit | An entry has `reviews` below 2 |
 
 The checks that need the CPython source run inside the Docker image and in the `gdb` CI job, where the source is.
@@ -152,5 +152,6 @@ Example: concept on the stack
 ```
 Example: coverage
   Given: the metadata of 3.15.3
-  Then every base and specialized instruction has an entry
+  Then every generic and specialized instruction of the metadata, except CACHE, RESERVED and ENTER_EXECUTOR,
+  has an entry, including JUMP_BACKWARD_NO_JIT
 ```

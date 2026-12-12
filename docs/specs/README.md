@@ -11,6 +11,7 @@ these specs say exactly how each part works, so that each roadmap task can be bu
 | [cases.md](cases.md) | The bytecode metadata generated from `Python/bytecodes.c`, and the C line mapping |
 | [stepping.md](stepping.md) | The commands of the four zoom levels |
 | [state-and-render.md](state-and-render.md) | `DebuggerState` and the screen |
+| [screens.md](screens.md) | The approved screens, as text |
 | [explanations.md](explanations.md) | The explanation data, its schema and its checks |
 | [packaging.md](packaging.md) | The launcher, `spyc check`, the Dockerfile, CI and publishing |
 

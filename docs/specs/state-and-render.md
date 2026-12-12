@@ -4,8 +4,7 @@
 the text of one screen. The renderer depends on the state, never the reverse, and never touches gdb: it is tested
 with hand-built states and fixture files, without gdb.
 
-The approved screen mock-ups are the reference for layout and colors:
-[SPyC screen mock-ups](https://claude.ai/artifact/YYzTiqEvH896YxJeYJqv4h) (Main, Opstep, Cdive, Wide).
+The approved screens, in [screens.md](screens.md), are the reference for layout and content.
 
 ## DebuggerState
 
