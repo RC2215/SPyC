@@ -1,18 +1,18 @@
 ---
 name: "spyc-docs-sync"
-description: "Use after every commit on the SPyC repository to check whether the design doc, specs, roadmap, README, CLAUDE.md or style.md need updating, and update them in a separate commit."
+description: "Use once on a SPyC branch before pushing it to check whether the design doc, specs, roadmap, README, CLAUDE.md or style.md need updating, and update them in a separate commit."
 ---
 
 # Keep the SPyC docs in step with the code
 
-Run this after every commit of a task on the SPyC repository, before pushing.
-Not after its own docs commit: that commit only follows the code, so checking it again finds nothing new.
+Run this once on a task's branch, after its last code commit and before pushing. Running it after each commit
+only checks the same docs again: only the branch's final state needs to match them.
 The goal: no document in the repository says something the code no longer does.
 
 ## 1. Collect what changed
 
-- `git diff HEAD~1 HEAD --stat` and `git diff HEAD~1 HEAD` for the commit just made
-  (or `git diff <base>...HEAD` for the whole branch, if several commits are new).
+- `git diff <base>...HEAD --stat` and `git diff <base>...HEAD` for the whole branch, where `<base>` is `main`
+  or the branch it builds on.
 - List what changed in behaviour, not in lines: a new or renamed command, option, module, class, public function,
   file or folder, a dependency or tool, a CI job, a number that was measured, a limit, a decision.
 
