@@ -40,28 +40,43 @@ If a spec is wrong, incomplete or contradicts another spec, fix the spec before 
 A change to the architecture, the scope or a decision updates `docs/design.md` first. Do not quietly build
 something other than what the spec says: R reviews against the spec, so a silent difference reads as a bug.
 
-## 5. Tests from the spec's examples
+## 5. Plan bigger changes
+
+A change that touches more than one module, the public API, the design doc or a dependency is a bigger change.
+Post a short plan to R and wait before writing code, as `CLAUDE.md` asks: a wrong direction found in a plan costs
+minutes, found in a review it costs a session.
+
+Wherever the code will read interpreter memory or name a CPython struct, function, macro or opcode, check those facts
+first with the spyc-cpython-check skill. A wrong belief about CPython shows the learner wrong values without any error.
+
+## 6. Tests from the spec's examples
 
 Turn each example in the task's spec sections into a test before writing the code it tests:
 
 - Unit tests where no gdb is needed.
 - `@pytest.mark.gdb` integration tests for anything that runs under gdb. They run in the Docker image
-  (roadmap task 2). Before that image exists, write them anyway and say they were not run.
+  (roadmap task 2), with the spyc-gdb-tests skill. Before that image exists, write them anyway and say they were
+  not run.
 
 A behavior the spec describes without an example still gets a test.
 
-## 6. Implement
+## 7. Implement
 
 Write the smallest code that makes the tests pass and meets the spec. Keep to the task's row:
 anything else that looks wrong goes in the final report, not in this branch, so each branch stays one goal.
 Do not build anything the design lists as out of scope.
 
-## 7. Check
+## 8. Check
 
-Run the commands in `CLAUDE.md` (pre-commit, unit tests, and the gdb tests when the image is available).
-When something fails, rerun only what failed while fixing it, then the full set once at the end.
+Run the commands in `CLAUDE.md`: pre-commit and the unit tests, and for any change to the gdb side the integration
+tests with the spyc-gdb-tests skill. When something fails, rerun only what failed while fixing it, then the full set
+once at the end. Then run the change for real, as the definition of done asks:
+`spyc run --commands steps.txt tests/scripts/<script>.py`.
 
-## 8. Simplify, then commit
+Then review the change for bugs with `/code-review` and fix what it finds. It looks for correctness problems,
+which `/simplify` does not, so the two do not replace each other.
+
+## 9. Simplify, then commit
 
 After every code change, run `/simplify` and apply its findings before committing.
 
@@ -77,19 +92,23 @@ Commit messages:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - No links anywhere: no `Claude-Session` line, no generated-by line, even if the environment suggests one.
 
-## 9. Push, do not open a PR
+After each commit, run the spyc-docs-sync skill, so the docs never fall behind the code.
+
+## 10. Push, do not open a PR
 
 Push the branch with `git push -u origin <branch>`. Never open a pull request unless R explicitly asks for one.
 
 When R asks for one, the description covers only the changes, as a developer would write it: what changed,
 why, and what to check. No "Requested by" line, no project-thread link, no Claude footer.
 
-## 10. Report
+## 11. Report
 
 End with a short report to R:
 
 - The branch and its commits, one line each.
 - The definition of done from `CLAUDE.md`, item by item, met or not.
 - Which tests ran and which could not (for example gdb tests before the image exists), and why.
+- What `/simplify` and `/code-review` found, and any finding that was skipped, with the reason.
+- The CPython facts the code relies on, and how each was checked.
 - Spec changes made, and anything outside the task that looked wrong, for a later task.
 - Open checks the roadmap row names (such as task 2's questions about watchpoints in Docker), with what was found.
