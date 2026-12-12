@@ -44,7 +44,8 @@ Add two or three sources that explain the concepts the task's code relies on, ea
 there and why. Prefer the sources in the table below, and pick only the ones that match the task.
 
 Every link you cite must be one you checked in this session: fetch it and confirm it loads and holds what you say.
-A link you could not check is left out of the report, never guessed, including the ones marked "not fetched" below. CPython links point at the supported tag (`v3.15.3` when this was
+Never guess a link. The links marked "not fetched" below are the one exception: if you cannot fetch one, you may
+still cite it, with the same mark in the report. CPython links point at the supported tag (`v3.15.3` when this was
 written, see `ARG CPYTHON_VERSION` in the `Dockerfile`), never at `main`, because the internals change between
 versions. For gdb, the help built into gdb is always available and always matches the installed version.
 
@@ -65,7 +66,7 @@ versions. For gdb, the help built into gdb is always available and always matche
 
 The raw.githubusercontent.com links above were checked at `v3.15.3`. The links marked "not fetched" point at
 docs.python.org and sourceware.org, which could not be reached when this was written: they are the documented
-addresses of those pages, but were never loaded. Fetch them before citing them; if one loads and holds what the
+addresses of those pages, but were never loaded. Try to fetch them before citing them; if one loads and holds what the
 table says, remove its mark here, and if one does not, remove the link. When the supported version changes, check
 every CPython link again at the new tag, and move the docs.python.org links to the new version.
 
