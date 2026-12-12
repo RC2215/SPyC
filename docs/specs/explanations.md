@@ -18,8 +18,10 @@ candidates:
 | `concept` | An idea the value stack shows without naming it | 5 | Value stack |
 | `skip` | The entries for lines that are safe to skip: `skip` and `skip-dsl` | 2 | C, on a dim line |
 
-The target is about 300 entries for v1. Instructions are complete; for the other kinds the inventory's tier A is
-the list, and an entry is added later only with its checks.
+v1 covers what the corpus reaches: about 60 instructions, the 20 most frequent `cdive` landings, the concepts and
+the skip entries, about 90 entries. v1.1 completes the instructions, about 300 entries in all; for the other kinds
+the inventory's tier A is the list, and an entry is added later only with its checks
+([roadmap](../roadmap.md)).
 
 - **Functions:** the list comes from a corpus, `tests/corpus/*.py` (a loop, a function call, a class, a dict,
   a comprehension, string formatting, an exception, a generator, an import). The tool `tools/explanations/landings.py`
@@ -85,7 +87,7 @@ from the local source tree, for writing and reviewing.
 | Symbols | unit, with the CPython source | The key is not an instruction or micro-op of the metadata, not a macro defined in the tree, or not a C function defined in the tree |
 | Evidence | unit, with the CPython source | No line of `file` inside the symbol's own range has the fingerprint. The range of an instruction or micro-op is its definition in `bytecodes.c`, from the metadata ([cases.md](cases.md#interface)); of a function, its body, from the line table of the build; of a macro, its `#define`; of a concept, the lines named in the entry as `file:first-last`. A fingerprint of `DISPATCH();` or `}` matches hundreds of lines of the file, but rarely one inside the right range |
 | Reach | `@pytest.mark.gdb` | Running the snippet under SPyC never reaches `reaches` (an instruction start, or a breakpoint on the C function) |
-| Coverage | unit, with the CPython source | A generic or specialized instruction of the metadata has no entry. `CACHE`, `RESERVED` and `ENTER_EXECUTOR` (never run in this build) are exempt |
+| Coverage | unit, with the CPython source | In v1 it never fails: it reports the instructions of the metadata with no entry. In v1.1 it fails on any. `CACHE`, `RESERVED` and `ENTER_EXECUTOR` (never run in this build) are exempt |
 | Reviews | unit | An entry has `reviews` below 2 |
 
 The checks that need the CPython source run inside the Docker image and in the `gdb` CI job, where the source is.

@@ -1,85 +1,96 @@
 # Roadmap
 
-The order in which SPyC v1 is built. Each task is one branch and one pull request, built from the spec sections it
+The order in which SPyC v1 and v1.1 are built ([design: scope](design.md#scope-for-v1)). Each task is one branch and one pull request, built from the spec sections it
 names; the spec's examples for those sections become the task's tests. A task is done when the definition of done in
 [CLAUDE.md](../CLAUDE.md) holds.
 
 Sizes are in sessions of about one hour of RC2215's time (planning, review and running it): **S** one session,
 **M** two or three, **L** four or five.
 
-## M1: Python level, end to end
+## M1: walking skeleton
 
-Goal: `spyc run --commands steps.txt tests/scripts/loop.py` in the Docker image steps the script line by line with
-`pystep`, across calls, generators and exceptions, and prints the Python, Call stack and Output panes.
+Goal: `spyc run --commands steps.txt tests/scripts/loop.py` in the Docker image runs `opstep` and prints the
+Bytecode, Value stack and C panes at each instruction, in the script's module frame. This is the first point where
+SPyC shows what pdb cannot.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 1 | `claude/scaffolding` | `pyproject.toml` (PEP 621, poetry-core), the `rc_spyc` package with `exceptions.py` and `py.typed`, pre-commit (ruff, mypy, poetry checks), pytest, `CHANGELOG.md`, `tests/scripts/loop.py`, workflows `pre-commit.yaml` and the `unit` job of `tests.yaml` | [packaging: repository layout, CI](specs/packaging.md#repository-layout) | M |
+| 1 | `claude/scaffolding` | `pyproject.toml` (PEP 621, poetry-core), the `rc_spyc` package with `exceptions.py` and `py.typed`, pre-commit (ruff, mypy, poetry checks), pytest, `CHANGELOG.md`, `tests/scripts/loop.py`, workflows `pre-commit.yaml` and the `unit` job of `tests.yaml` on Python 3.12, the image's | [packaging: repository layout, CI](specs/packaging.md#repository-layout) | M |
 | 2 | `claude/docker-image` | `Dockerfile`, and the `gdb` job of `tests.yaml` that builds and caches it and runs `pytest -m gdb`. Includes two open checks: do GitHub-hosted runners give hardware watchpoints inside Docker, and is `--cap-add=SYS_PTRACE` still needed | [packaging: Docker image, CI](specs/packaging.md#docker-image) | L |
-| 3 | `claude/launcher` | `spyc run` and `spyc --version` up to the target query and the build checks, with a fake target in unit tests | [packaging: launcher](specs/packaging.md#launcher) | M |
+| 3 | `claude/gdb-session` | `spyc run` and `spyc --version` with the image's paths, `execvp` into gdb, `session.json`, the private directory, `rc_spyc.gdb.main()`, the program's exit. The script's output goes to the terminal until task 12 | [packaging: launcher, spyc run](specs/packaging.md#launcher), [stepping: start](specs/stepping.md#start) | M |
 | 4 | `claude/cases-generator` | `_cases_gen.py`, `_cases_cache.py` and `_prepare.py`: the metadata file, its cache and the Docker build step | [cases: generation, metadata file, C line mapping](specs/cases.md#generation) | L |
-| 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
-| 6 | `claude/gdb-session` | `execvp` into gdb, `session.json`, the private directory, the pty and its reader process, `rc_spyc.gdb.main()`, the program's exit | [packaging: spyc run](specs/packaging.md#spyc-run), [stepping: start](specs/stepping.md#start) | L |
-| 7 | `claude/tracker-instructions` | Tracker start, the instruction watchpoint, the prologue-line filter, re-dispatch, `next_instruction()` in one frame | [tracker: start, why an access watchpoint, instruction starts](specs/tracker.md#start) | L |
-| 8 | `claude/tracker-frames` | The frame watchpoint, its condition and `$spyc_left`, generators, imports, `resync()`, `ProgramExited`, the main thread only | [tracker: frame changes, imports, interface](specs/tracker.md#frame-changes) | L |
-| 9 | `claude/frame-reader` | `FrameReader`: location and line table with the handler rule, locals, the mixed call stack | [frames: reading a frame, locals, mixed call stack](specs/frames.md#reading-a-frame) | M |
-| 10 | `claude/render-python` | The state dataclasses and the renderer's Python, Call stack and Output panes, narrow layout, colors and `NO_COLOR` | [state-and-render](specs/state-and-render.md), [screens: pystep](specs/screens.md#pystep) | M |
-| 11 | `claude/pystep` | `Session`, `commands.py`, `pystep`, `--commands`, the empty-line repeat, the exit screen | [stepping: session, pystep](specs/stepping.md#session) | M |
+| 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects with the family head's, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
+| 6 | `claude/tracker-instructions` | Tracker start, the access watchpoint, the prologue-line filter, re-dispatch, `next_instruction()` in one frame | [tracker: start, why an access watchpoint, instruction starts](specs/tracker.md#start) | M |
+| 7 | `claude/value-stack` | `FrameReader` for the module frame: location, the instructions of a line, decoding `_PyStackRef` with immortal and borrowed, the reprs, and `StackLabels` | [frames: reading a frame, instructions of a line, value stack](specs/frames.md#reading-a-frame) | L |
+| 8 | `claude/render-bytecode-c` | The state dataclasses and the renderer's Bytecode, Value stack and C panes, narrow layout, colors and `NO_COLOR`, dim lines, `spyc generated` | [state-and-render](specs/state-and-render.md), [screens: opstep](specs/screens.md#opstep) | M |
+| 9 | `claude/opstep` | `Session`, `commands.py`, `opstep`, `--commands`, the empty-line repeat, the exit screen | [stepping: session, opstep](specs/stepping.md#session) | M |
 
-## M2: the bytecode and C levels
+## M2: following the script
 
-Goal: `opstep`, `cstep`, `cdive`, `pyreturn`, `pybreak` and `pycontinue` work on the test scripts, with the
-Bytecode, C and Value stack panes as in [screens.md](specs/screens.md).
+Goal: v1's commands work across calls, generators, exceptions and imports: `pystep`, `pynext`, `pyfinish`, `cdive`
+and `pyreturn`, with the Python, Call stack and Output panes.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 12 | `claude/line-instructions` | The instructions of a line: caches, `EXTENDED_ARG`, arguments, "specialized from", instrumented opcodes | [frames: instructions of a line](specs/frames.md#instructions-of-a-line) | M |
-| 13 | `claude/value-stack` | Decoding `_PyStackRef`, the reprs, and `StackLabels` | [frames: value stack, labels, reprs](specs/frames.md#value-stack) | L |
-| 14 | `claude/opstep` | `opstep`, and the Bytecode and Value stack panes | [stepping: opstep](specs/stepping.md#opstep), [screens: opstep](specs/screens.md#opstep) | M |
-| 15 | `claude/c-pane` | The C pane in the eval loop: the `bytecodes.c` lines, the micro-op chain, dim lines, `spyc generated` | [state-and-render: C](specs/state-and-render.md#c) | M |
-| 16 | `claude/cstep` | The C line step, `cstep`, running freely from the `c` level | [stepping: C line steps, cstep, running freely](specs/stepping.md#c-line-steps) | L |
-| 17 | `claude/cdive` | `cdive` for other instructions, the plumbing list, the step limit | [stepping: other instructions](specs/stepping.md#other-instructions) | M |
-| 18 | `claude/cdive-calls` | `cdive` on calls: the callable, the entry points, Python callees | [stepping: CALL instructions](specs/stepping.md#call-instructions) | M |
-| 19 | `claude/pyreturn` | `pyreturn`, the C function pane, the wide layout | [stepping: pyreturn](specs/stepping.md#pyreturn), [screens: cdive](specs/screens.md#cdive) | M |
-| 20 | `claude/breakpoints` | The agent, `pybreak` (add, remove, list) | [breakpoints: the agent, setting and clearing](specs/breakpoints.md#the-agent) | L |
-| 21 | `claude/pycontinue` | `pycontinue` at native speed | [breakpoints: pycontinue](specs/breakpoints.md#pycontinue) | M |
-| 22 | `claude/break-option` | `spyc run --break LINE`: start at a line | [stepping: start](specs/stepping.md#start) | S |
-| 23 | `claude/pane-commands` | `spyc show`, `spyc hide`, `output`, and a redraw after gdb's own commands that move the process | [stepping: commands](specs/stepping.md#commands), [state-and-render: panes](specs/state-and-render.md#panes) | S |
+| 10 | `claude/tracker-frames` | The frame watchpoint, its condition and `$spyc_left`, scopes, generators, imports, `resync()`, `ProgramExited`, the main thread only | [tracker: frame changes, imports, interface](specs/tracker.md#frame-changes) | L |
+| 11 | `claude/frames-python` | The line table with the handler rule, locals, the mixed call stack from `tstate->current_frame` | [frames: line numbers, locals, mixed call stack](specs/frames.md#line-numbers) | M |
+| 12 | `claude/python-panes` | The pty and its reader process, ANSI stripping, and the Python, Call stack and Output panes | [stepping: start](specs/stepping.md#start), [screens: pystep](specs/screens.md#pystep) | M |
+| 13 | `claude/pystep` | `pystep` and the `python` level | [stepping: pystep](specs/stepping.md#pystep) | M |
+| 14 | `claude/pynext-pyfinish` | `pynext` and `pyfinish` | [stepping: pynext, pyfinish](specs/stepping.md#pynext) | M |
+| 15 | `claude/cdive` | `cdive` for other instructions, the plumbing list, the step limit, detecting the next instruction by its prologue line | [stepping: other instructions](specs/stepping.md#other-instructions) | M |
+| 16 | `claude/cdive-calls` | `cdive` on calls: the callable, the entry points, Python callees | [stepping: CALL instructions](specs/stepping.md#call-instructions) | M |
+| 17 | `claude/pyreturn` | `pyreturn` and the C function pane | [stepping: pyreturn](specs/stepping.md#pyreturn), [screens: cdive](specs/screens.md#cdive) | S |
+| 18 | `claude/monitoring-spike` | Spike: local `sys.monitoring` PY_START, PY_RESUME, PY_RETURN, PY_YIELD and PY_UNWIND events through the agent instead of the frame watchpoint; measure library calls and `importlib.import_module`. The result updates [tracker.md](specs/tracker.md#performance) | [tracker: performance](specs/tracker.md#performance) | S |
+| 19 | `claude/agent` | The agent, the line map, local LINE events set from gdb, normalizing an agent stop | [breakpoints: the agent, normalizing the stop](specs/breakpoints.md#the-agent) | M |
+| 20 | `claude/pystep-fast-forward` | The `pystep` fast-forward | [stepping: fast-forward](specs/stepping.md#fast-forward) | M |
+| 21 | `claude/pane-commands` | `spyc show`, `spyc hide`, `output`, and a redraw after gdb's own commands that move the process | [stepping: commands](specs/stepping.md#commands), [state-and-render: panes](specs/state-and-render.md#panes) | S |
 
-## M3: explanations
+## M3: explanations for v1
 
-Goal: every instruction of the build, the common micro-ops, macros and C functions, and the concepts have a checked
-explanation.
+Goal: what the corpus reaches has a checked explanation: about 60 instructions, the 20 most frequent `cdive`
+landings, the concepts and the skip entries.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 24 | `claude/explanations-checks` | `explain.py`, the file schema, the schema, symbol, evidence, coverage and review checks, `tools/explanations/inventory.py` and `show.py` | [explanations: file, checks, interface](specs/explanations.md#file) | M |
-| 25 | `claude/explanations-style` | The first ten entries, for RC2215 to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
-| 26 | `claude/explanations-reach` | The corpus, `landings.py`, and the reach check | [explanations: what is covered, checks](specs/explanations.md#what-is-covered) | M |
-| 27 | `claude/explanations-batch-N` | About nine batches of 30 entries, each with its two reviews | [explanations: writing and review](specs/explanations.md#writing-and-review) | M each |
+| 22 | `claude/explanations-checks` | `explain.py`, the file schema, the schema, symbol, evidence and review checks, the coverage report, `tools/explanations/inventory.py` and `show.py` | [explanations: file, checks, interface](specs/explanations.md#file) | M |
+| 23 | `claude/explanations-style` | The first ten entries, for RC2215 to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
+| 24 | `claude/explanations-reach` | The corpus, `landings.py`, and the reach check | [explanations: what is covered, checks](specs/explanations.md#what-is-covered) | M |
+| 25 | `claude/explanations-batch-N` | Three batches of about 30 entries, each with its two reviews | [explanations: writing and review](specs/explanations.md#writing-and-review) | M each |
 
 ## M4: release 0.1.0
 
-Goal: SPyC works outside Docker too, and is published.
-
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 28 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
-| 29 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
-| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`, `sys.argv[0]` with `-c`) and the SPyC to CPython table | [design: release](design.md#release) | M |
-| 31 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
-| 32 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+| 26 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (Docker only, stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 27 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+
+## v1.1: the rest of the design
+
+Planned in detail after 0.1.0, from the same specs, in this order:
+
+| Branch | Task | Specs |
+|---|---|---|
+| `claude/cstep` | The C line step, `cstep`, running freely from the `c` level | [stepping: C line steps, cstep](specs/stepping.md#c-line-steps) |
+| `claude/pybreak` | `pybreak` (add, remove, list) | [breakpoints: setting and clearing](specs/breakpoints.md#setting-and-clearing-a-breakpoint) |
+| `claude/pycontinue` | `pycontinue` at native speed | [breakpoints: pycontinue](specs/breakpoints.md#pycontinue) |
+| `claude/break-option` | `spyc run --break LINE` | [stepping: start](specs/stepping.md#start) |
+| `claude/wide-layout` | The wide layout | [state-and-render: layout](specs/state-and-render.md#layout) |
+| `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) |
+| `claude/spyc-check` | `spyc check`, the 11 checks, and the unit tests on Python 3.10 to 3.15 | [packaging: spyc check](specs/packaging.md#spyc-check) |
+| `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) |
+| `claude/explanations-batch-N` | The remaining entries, and the coverage check as a gate | [explanations](specs/explanations.md) |
+| `claude/release-0.2.0` | `CHANGELOG.md` for 0.2.0, the version, then RC2215 tags `v0.2.0` | [design: release](design.md#release) |
 
 ## Order and dependencies
 
 - Tasks 1 and 2 come first: every gdb task needs the image to run its integration tests.
-- In M1, tasks 3 to 5 can be built in any order; 6 needs 3 and 4; 7 needs 5 and 6; 8 to 11 follow in order.
-- M2 needs M1. Within it, 12 to 15 build the bytecode level, 16 to 19 the C level, 20 to 22 breakpoints.
-- M3 needs the C level (task 17) for the corpus landings; task 24 can start any time after task 5.
-- `spyc check` (task 28) waits for M4: inside the Docker image every requirement is already met, so it serves only
-  users with their own build, who come with the PyPI release.
-- Totals, at the sizes above: M1 about 37 sessions, M2 about 33, M3 about 30, M4 about 9. At one session a day,
-  v0.1.0 is about five months away.
+- In M1, tasks 3 to 5 can be built in any order; 6 needs 3 and 5; 7 to 9 follow in order.
+- M2 needs M1. Within it, 10 to 14 follow the script, 15 to 17 the C level, and 18 to 20 the agent: the spike
+  comes before the agent so that its result can shape it.
+- M3 needs `cdive` (task 15) for the corpus landings; task 22 can start any time after task 5.
+- Totals, at the sizes above: M1 about 28 sessions, M2 about 28, M3 about 15, M4 about 4, so about 75 to 0.1.0,
+  where the first plan held about 109 before the bytecode and C levels were done. At one session a day, the first
+  `opstep` screen comes after about four weeks, and 0.1.0 after about two and a half months.
 
 ## Keeping the design current
 

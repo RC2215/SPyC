@@ -247,7 +247,7 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 - **What is covered:** every base and specialized opcode, the micro-ops that are not obvious from their instruction,
   the C macros and helpers that recur in `bytecodes.c`, the five concepts the value stack shows (tagged ints,
   immortal and borrowed references, `NULL`, new values), and the C functions `cdive` lands on most,
-  measured over a corpus of examples. About 300 entries for 3.15.
+  measured over a corpus of examples. About 300 entries for 3.15, about 90 of them in v1.
 - **Form:** at most two lines, saying what it does and why it is interesting, never repeating the name.
   Free-threaded-only code, `assert` and statistics share one "safe to skip" entry, and the code generator's own
   lines (`DEAD(...)`) another.
@@ -262,13 +262,27 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 
 ## Scope for v1
 
-**In:**
+v1 is a walking skeleton: the smallest SPyC that shows what pdb cannot, the bytecode and the C beneath a line, built
+end to end first and widened afterwards. The bytecode and C levels come first, by about the 28th session, so they
+are tried on real scripts early. See [the roadmap](roadmap.md).
 
-- Linux on x86_64, natively or in Docker on Linux. The latest stable CPython only: 3.15.3 today.
-- `spyc run` of a single script with arguments, or of code given with `-c`, `--commands`, and `spyc check`.
-- The four zoom levels, `pynext`, `pyfinish`, `pyreturn`, `pybreak` and `pycontinue`, with the screen described above.
-- The explanations, with their checks.
-- The Dockerfile and the PyPI package.
+**In v1 (release 0.1.0):**
+
+- Linux on x86_64, in the Docker image only. The latest stable CPython only: 3.15.3 today.
+- `spyc run` of a single script with arguments, and `--commands`.
+- `pystep`, `pynext`, `pyfinish`, `opstep`, `cdive` and `pyreturn`, with the narrow screen described above.
+- The explanations of what the corpus reaches (about 60 instructions, the 20 most frequent `cdive` landings, the
+  concepts and the skip entries), with their checks. The coverage check is a report, not a gate.
+- The Dockerfile.
+
+**In v1.1 (release 0.2.0):** the rest of the design, each part already specified.
+
+- `cstep`.
+- `pybreak`, `pycontinue` and `spyc run --break LINE`.
+- The wide layout.
+- `spyc run -c CODE`.
+- `spyc check`, the PyPI package and the unit tests on Python 3.10 to 3.15.
+- The explanations of every instruction, with the coverage check as a gate.
 
 **Out:**
 
@@ -381,3 +395,10 @@ the import is `rc_spyc`, and the command is `spyc`.
 ### 11. Every change through a reviewed PR
 
 `main` is protected by convention. Claude works on branches and RC2215 merges.
+
+### 12. v1 is a walking skeleton; v1.1 completes the design
+
+Found in the second review: built in the first order, the bytecode and C levels came only after about 38 sessions,
+and the plan held about 109. v1 ships the levels that pdb lacks first, in Docker only; `cstep`, breakpoints, the
+PyPI package with `spyc check`, and full explanation coverage follow in v1.1. Decisions 4, 6 and 9 still hold: they
+are delivered across the two releases.
