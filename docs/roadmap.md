@@ -20,7 +20,7 @@ Goal: `spyc run --commands steps.txt tests/scripts/loop.py` in the Docker image 
 | 4 | `claude/cases-generator` | `_cases_gen.py`, `_cases_cache.py` and `_prepare.py`: the metadata file, its cache and the Docker build step | [cases: generation, metadata file, C line mapping](specs/cases.md#generation) | L |
 | 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
 | 6 | `claude/gdb-session` | `execvp` into gdb, `session.json`, the private directory, the pty and its reader process, `rc_spyc.gdb.main()`, the program's exit | [packaging: spyc run](specs/packaging.md#spyc-run), [stepping: start](specs/stepping.md#start) | L |
-| 7 | `claude/tracker-instructions` | Tracker start, the instruction watchpoint, the prologue-line filter, entry stops, `next_instruction()` in one frame | [tracker: start, instruction starts, entry stops](specs/tracker.md#start) | L |
+| 7 | `claude/tracker-instructions` | Tracker start, the instruction watchpoint, the prologue-line filter, re-dispatch, `next_instruction()` in one frame | [tracker: start, why an access watchpoint, instruction starts](specs/tracker.md#start) | L |
 | 8 | `claude/tracker-frames` | The frame watchpoint, its condition and `$spyc_left`, generators, imports, `resync()`, `ProgramExited`, the main thread only | [tracker: frame changes, imports, interface](specs/tracker.md#frame-changes) | L |
 | 9 | `claude/frame-reader` | `FrameReader`: location and line table with the handler rule, locals, the mixed call stack | [frames: reading a frame, locals, mixed call stack](specs/frames.md#reading-a-frame) | M |
 | 10 | `claude/render-python` | The state dataclasses and the renderer's Python, Call stack and Output panes, narrow layout, colors and `NO_COLOR` | [state-and-render](specs/state-and-render.md), [screens: pystep](specs/screens.md#pystep) | M |
@@ -37,7 +37,7 @@ Bytecode, C and Value stack panes as in [screens.md](specs/screens.md).
 | 13 | `claude/value-stack` | Decoding `_PyStackRef`, the reprs, and `StackLabels` | [frames: value stack, labels, reprs](specs/frames.md#value-stack) | L |
 | 14 | `claude/opstep` | `opstep`, and the Bytecode and Value stack panes | [stepping: opstep](specs/stepping.md#opstep), [screens: opstep](specs/screens.md#opstep) | M |
 | 15 | `claude/c-pane` | The C pane in the eval loop: the `bytecodes.c` lines, the micro-op chain, dim lines, `spyc generated` | [state-and-render: C](specs/state-and-render.md#c) | M |
-| 16 | `claude/cstep` | The C line step, `cstep`, running freely from the `c` level, entry stops at the `c` level | [stepping: C line steps, cstep, running freely](specs/stepping.md#c-line-steps) | L |
+| 16 | `claude/cstep` | The C line step, `cstep`, running freely from the `c` level | [stepping: C line steps, cstep, running freely](specs/stepping.md#c-line-steps) | L |
 | 17 | `claude/cdive` | `cdive` for other instructions, the plumbing list, the step limit | [stepping: other instructions](specs/stepping.md#other-instructions) | M |
 | 18 | `claude/cdive-calls` | `cdive` on calls: the callable, the entry points, Python callees | [stepping: CALL instructions](specs/stepping.md#call-instructions) | M |
 | 19 | `claude/pyreturn` | `pyreturn`, the C function pane, the wide layout | [stepping: pyreturn](specs/stepping.md#pyreturn), [screens: cdive](specs/screens.md#cdive) | M |

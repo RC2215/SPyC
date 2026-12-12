@@ -6,7 +6,7 @@ commands, calls stepping, hands the state to the renderer and prints the screen.
 the screens, the `pybreak` list and `output`. It also turns a `SpycException` raised below it into a
 `gdb.GdbError` with the same message.
 
-Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive), S6 (C line steps), S7 (entry stops) and S8 (output),
+Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive), S6 (C line steps), S7 (leaving frames) and S8 (output),
 see [README](README.md#spikes).
 
 ## Session
@@ -97,8 +97,9 @@ iteration.
 ## opstep
 
 Runs to the next instruction start in any script frame: one `Tracker.next_instruction()`. On entering a frame it
-shows the entry stop, the frame's first instruction (`RESUME`, or `COPY_FREE_VARS` or `MAKE_CELL` in a closure,
-followed by `RESUME`), see [tracker.md](tracker.md#entry-stops).
+shows the frame's first instruction (`RESUME`, or `COPY_FREE_VARS` or `MAKE_CELL` in a closure, followed by
+`RESUME`), at its own prologue line, see [tracker.md](tracker.md#why-an-access-watchpoint). A re-dispatch shows as
+a second stop at the same instruction, with its message ([tracker.md](tracker.md#re-dispatch)).
 From the `c` level, it runs the rest of the current instruction, and the C functions it is in, at full speed.
 
 ## Running freely from the c level
@@ -107,10 +108,6 @@ Every command that lets the process run (`opstep`, `pystep` and `continue` from 
 `cdive`, the `finish` of `pyreturn`) first calls `Tracker.resume()`, so both watchpoints are set while it runs: the
 next script instruction, in any frame, stops it. Only the `stepi` loops of `cstep` and `cdive` run with the tracker
 suspended, and they check the frame and `instr_ptr` themselves after every machine instruction.
-
-A C-level command from an **entry stop** first runs, with a temporary breakpoint conditioned on `frame == F`, to the
-prologue line of the instruction at `instr_ptr`: at an entry stop the process is still in the calling instruction's
-C code.
 
 ## C line steps
 
@@ -186,7 +183,7 @@ The callable's C entry point:
 | `method_descriptor` | Breakpoint on `((PyMethodDescrObject *)callable)->d_method->ml_meth` |
 | `method` (a bound method) | The same rules, applied to its `im_func` |
 | `type` defined in C | Breakpoint on its `tp_vectorcall` when set, else its `tp_new` |
-| `type` whose `__init__` or `__new__` is Python code, and `function` | If that code is in the script: `opstep`, which lands on its entry stop. Otherwise: `gdb.GdbError('This call runs Python code outside the script: use opstep to step over it')` |
+| `type` whose `__init__` or `__new__` is Python code, and `function` | If that code is in the script: `opstep`, which lands on its first instruction. Otherwise: `gdb.GdbError('This call runs Python code outside the script: use opstep to step over it')` |
 | anything else | As any other instruction (below) |
 
 SPyC sets a temporary breakpoint on the address, resumes the tracker so both watchpoints are set, and continues.
@@ -294,7 +291,7 @@ Example: opstep shows RESUME and specialization
   Given: tests/scripts/loop.py
   When: opstep until line 3 for the third time
   Then the instruction at BINARY_OP is BINARY_OP_ADD_INT and FOR_ITER is FOR_ITER_RANGE
-  And in the add() script above, opstep from the CALL on line 3 shows the entry stop RESUME in add(), where pystep
+  And in the add() script above, opstep from the CALL on line 3 stops at RESUME in add(), where pystep
   goes on to line 2
 ```
 
@@ -334,7 +331,7 @@ Example: cdive on a library Python function
 Example: cdive on a class from the script
   Given: class P: def __init__(self): self.x = 1, then p = P(), at CALL
   When: cdive
-  Then the state is the entry stop of P.__init__, at the bytecode level
+  Then the state is at the first instruction of P.__init__, at the bytecode level
 ```
 
 ```
