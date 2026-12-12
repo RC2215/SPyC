@@ -50,7 +50,13 @@ docker build -t spyc https://github.com/rc2215/spyc.git
 docker run -it --rm --cap-add=SYS_PTRACE -v "$PWD:/work" spyc run loop.py
 ```
 
-`--cap-add=SYS_PTRACE` lets gdb trace the script inside the container.
+`--cap-add=SYS_PTRACE` lets gdb trace the script inside the container. The README suggests a shell alias, so that
+the image is used like a local command:
+
+```bash
+alias spyc='docker run -it --rm --cap-add=SYS_PTRACE -v "$PWD:/work" spyc'
+spyc run loop.py
+```
 
 ### Zoom levels
 

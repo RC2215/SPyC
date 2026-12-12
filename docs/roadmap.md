@@ -66,7 +66,7 @@ Goal: SPyC works outside Docker too, and is published.
 |---|---|---|---|---|
 | 28 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
 | 29 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
-| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the limits (stdin, threads, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (stdin, threads, the monitoring tool id, `cd`, `sys.argv[0]` with `-c`) and the SPyC to CPython table | [design: release](design.md#release) | M |
 | 31 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
 | 32 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
 
