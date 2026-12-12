@@ -110,8 +110,9 @@ Runs to the next C line of the current instruction, or of a C function below it.
      and `next_instruction()`; the step ends at the bytecode level wherever the script runs next.
    - The current frame's `instr_ptr` is not `I`: the next instruction has started, and the process is on its
      prologue line, the same place an `opstep` stops (verified in S6). `resume()`; the step ends at the bytecode level.
-   - The stop is in `generated_cases.c.h` on a line with no source line in the metadata (scaffolding) and
-     `generated` is off: go back to 2.
+   - The stop is in `generated_cases.c.h` on a line with no source line in the metadata (scaffolding), or on one
+     whose source line is compiled out ([cases.md](cases.md#compiled-out-lines)), and `generated` is off:
+     go back to 2.
    - Otherwise the step ends at the `c` level.
 4. If the step ends at the `c` level, the watchpoints stay suspended. The next `opstep`, `pystep` or `continue`
    resumes them.

@@ -36,7 +36,8 @@ the list, and an entry is added later only with its checks.
 - Says what the symbol does and why it is interesting to a Python developer. Does not repeat the symbol's name,
   which the screen already shows before it.
 - Present tense, no "we", no "simply" or "just".
-- `assert`, statistics (`STAT_INC`) and free-threaded-only code (`#ifdef Py_GIL_DISABLED`) share the `skip` entry.
+- `assert`, statistics (`STAT_INC`) and free-threaded-only code (`#ifdef Py_GIL_DISABLED`) share the `skip` entry,
+  which says that these lines do nothing in this build.
 
 ## File
 

@@ -131,6 +131,15 @@ marked `no_save_ip` in `bytecodes.c` so that `POP_ITER` still sees the `FOR_ITER
 `FOR_ITER` skips `END_FOR` when the loop ends (`JUMPBY(oparg + 1)`), so the tracker never needs to stop there;
 when it does run, the step shows the `FOR_ITER` that leads to it, as CPython itself does.
 
+### Compiled-out lines
+
+*(3.15)* In the supported build (no `--with-pydebug`, no `--enable-pystats`) some lines of `bytecodes.c` compile to
+nothing: `assert` is off under `NDEBUG`, and the statistics macros expand to `((void)0)`. gcc at `-O0` still gives
+them a line-table entry, so a C step can stop on them (seen in S6 on the asserts of `_BINARY_OP_ADD_INT`).
+`COMPILED_OUT: Final[frozenset[str]]` in `cases.py` lists the prefixes of such lines: `assert(`, `STAT_INC(`,
+`CALL_STAT_INC(`, `EVAL_CALL_STAT_INC_IF_FUNCTION(` and `OPCODE_DEFERRED_INC(`. `cstep` does not stop on them and the
+C pane draws them dim.
+
 ### The tail-calling interpreter
 
 *(3.15)* With `--with-tail-call-interp` (clang only) each instruction is its own C function and `TARGET` means
