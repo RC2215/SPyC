@@ -154,6 +154,9 @@ frames from newest to oldest; never from an eval loop's `frame` local, which is 
 Then:
 
 - C frames whose source is under `Include/` (inline helpers) are hidden.
+- The breakpoint agent's Python frames (file `<spyc>`) are hidden, with the C frames between them and the script
+  frame below them: `sys_audit_impl`, the callback's eval loop and `_Py_call_instrumentation_line`. They are seen
+  only after Ctrl-C in the middle of a callback.
 - Everything below the outermost frame of the script (the interpreter's startup, `runpy`, `main`) is cut.
 - Each entry is `py` or `c`, with file name, line and function.
 

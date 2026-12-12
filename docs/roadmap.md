@@ -28,7 +28,7 @@ Goal: `spyc run --commands steps.txt tests/scripts/loop.py` in the Docker image 
 
 ## M2: the bytecode and C levels
 
-Goal: `opstep`, `cstep`, `cdive`, `pyreturn`, `pybreak` and `continue` work on the test scripts, with the
+Goal: `opstep`, `cstep`, `cdive`, `pyreturn`, `pybreak` and `pycontinue` work on the test scripts, with the
 Bytecode, C and Value stack panes as in [screens.md](specs/screens.md).
 
 | # | Branch | Task | Specs | Size |
@@ -42,7 +42,7 @@ Bytecode, C and Value stack panes as in [screens.md](specs/screens.md).
 | 18 | `claude/cdive-calls` | `cdive` on calls: the callable, the entry points, Python callees | [stepping: CALL instructions](specs/stepping.md#call-instructions) | M |
 | 19 | `claude/pyreturn` | `pyreturn`, the C function pane, the wide layout | [stepping: pyreturn](specs/stepping.md#pyreturn), [screens: cdive](specs/screens.md#cdive) | M |
 | 20 | `claude/breakpoints` | The agent, `pybreak` (add, remove, list) | [breakpoints: the agent, setting and clearing](specs/breakpoints.md#the-agent) | L |
-| 21 | `claude/continue` | `continue` at native speed | [breakpoints: continue](specs/breakpoints.md#continue) | M |
+| 21 | `claude/pycontinue` | `pycontinue` at native speed | [breakpoints: pycontinue](specs/breakpoints.md#pycontinue) | M |
 | 22 | `claude/break-option` | `spyc run --break LINE`: start at a line | [stepping: start](specs/stepping.md#start) | S |
 | 23 | `claude/pane-commands` | `spyc show`, `spyc hide`, `output`, and a redraw after gdb's own commands that move the process | [stepping: commands](specs/stepping.md#commands), [state-and-render: panes](specs/state-and-render.md#panes) | S |
 

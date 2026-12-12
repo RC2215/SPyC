@@ -20,7 +20,7 @@ Measured in S0 on the same function:
 | INSTRUCTION | `INSTRUMENTED_INSTRUCTION` everywhere |
 
 The tracker therefore uses hardware watchpoints only. [breakpoints.md](breakpoints.md) uses local LINE events in a
-narrow way that keeps specialization, for `continue` only.
+narrow way that keeps specialization, for `pycontinue` and the `pystep` fast-forward only.
 
 ## Mechanism
 
@@ -161,7 +161,9 @@ class Tracker:
     """
 
     def start(self) -> Stop: ...
-    def next_instruction(self) -> Stop: ...
+    def next_instruction(self, scope: Scope = 'any') -> Stop: ...
+    def narrow(self, frame: int) -> None: ...
+    def widen(self) -> None: ...
     def suspend(self) -> None: ...
     def resume(self) -> None: ...
     def resync(self) -> Stop | None: ...
@@ -183,11 +185,15 @@ class ProgramExited(SpycException):
 
 - `start()` runs the program to the script's first instruction.
 - `next_instruction()` continues to the next instruction start in any script frame. It raises `ProgramExited` when
-  the process ends.
-- `suspend()` and `resume()` remove and restore the watchpoints, for `cstep`, `cdive` and `continue`, which move the
-  process by other means.
+  the process ends. `Scope` is `Literal['any', 'here', 'out']`: `'here'` stops only in the watched frame `F` or in
+  `P`, the newest script frame older than it, for `pynext`; `'out'` stops only in `P`, for `pyfinish`. Both narrow
+  the frame watchpoint's condition to those addresses, so deeper frames run without stops.
+- `narrow(frame)` and `widen()` narrow the frame watchpoint to script frames other than `frame` and back, for the
+  `pystep` fast-forward.
+- `suspend()` and `resume()` remove and restore the watchpoints, for `cstep`, `cdive` and `pycontinue`, which move
+  the process by other means.
 - `resync()` rebuilds the watchpoints from the process as it is: it walks `tstate->current_frame` back to the newest
-  script frame. It is used after `continue`, after a C-level command, and after Ctrl-C. It returns `None` when no
+  script frame. It is used after `pycontinue`, after a C-level command or a gdb command, and after Ctrl-C. It returns `None` when no
   script frame is on the stack; the session then runs `next_instruction()` to the next script instruction.
 - Only the main thread is followed: `TS` is the main thread's state. A thread started by the script runs without
   stops, and a breakpoint hit in it is ignored.

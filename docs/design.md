@@ -33,8 +33,8 @@ measurements it rests on.
   the first instruction of a breakpoint line runs in its instrumented form, and the screen says so.
 - **Python first:** The user starts at the Python line and zooms in only when they ask for it.
 - **One command:** A Dockerfile builds everything SPyC needs. `pip install rc-spyc` is there for users with a local build.
-- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper, except `continue`
-  and `cd`, which SPyC replaces.
+- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper, except `cd`, which
+  SPyC replaces.
 
 ## Users
 
@@ -63,15 +63,18 @@ spyc run loop.py
 | Command | Alias | Level | What it does |
 |---|---|---|---|
 | `pystep` | `pn` | Python line | Run to the next line of the script |
+| `pynext` | `po` | Python line | Run to the next line of the current function, stepping over calls |
+| `pyfinish` | `pf` | Python line | Run until the current function returns |
 | `opstep` | `on` | Bytecode instruction | Run to the next bytecode instruction |
 | `cstep` | `cn` | C line | Run to the next line of C, inside or below the current instruction |
 | `cdive` | `cd` | C function | Run to the next C function the current instruction calls. Repeat to walk through them |
-| `pyreturn` | `cr` | | Finish the C code and return to the bytecode level |
+| `pyreturn` | `cr` | C line | Finish the C functions and return to the instruction's own C code in the eval loop |
 | `pybreak` | `pb` | | Stop at a line of the script |
-| `continue` | | | Run to the next breakpoint |
+| `pycontinue` | `pc` | Python line | Run to the next breakpoint |
 
 An empty line repeats the last command, so stepping is one key. The short aliases avoid gdb's own `n`, `s`, `c` and `p`;
-`cd` replaces gdb's change-directory command, which a session does not need.
+`cd` replaces gdb's change-directory command, which a session does not need. gdb's own `continue` stays: SPyC resumes
+the process with it.
 
 ### Screen
 
@@ -260,7 +263,7 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 
 - Linux on x86_64, natively or in Docker on Linux. The latest stable CPython only: 3.15.3 today.
 - `spyc run` of a single script with arguments, or of code given with `-c`, `--commands`, and `spyc check`.
-- The four zoom levels, `pyreturn`, `pybreak` and `continue`, with the screen described above.
+- The four zoom levels, `pynext`, `pyfinish`, `pyreturn`, `pybreak` and `pycontinue`, with the screen described above.
 - The explanations, with their checks.
 - The Dockerfile and the PyPI package.
 
@@ -304,7 +307,7 @@ user's machine.
 
 The questions the general design left open are settled in the specs, each with a spike on the real build:
 
-- **`continue` and `pybreak` on long runs:** local `sys.monitoring` LINE events on the code objects that hold a
+- **`pycontinue` and `pybreak` on long runs:** local `sys.monitoring` LINE events on the code objects that hold a
   breakpoint, set from gdb, with `DISABLE` everywhere else. 1,000,000 loop iterations to a breakpoint in 0.28 s.
   See [breakpoints.md](specs/breakpoints.md).
 - **Following calls:** a second watchpoint on `tstate->current_frame` with a condition evaluated by gdb, about 0.2 ms

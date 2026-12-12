@@ -7,7 +7,7 @@ the screens, the `pybreak` list and `output`. It also turns a `SpycException` ra
 `gdb.GdbError` with the same message.
 
 Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive), S6 (C line steps), S7 (leaving frames) and S8 (output),
-see [README](README.md#spikes).
+see [README](README.md#spikes). The `pystep` fast-forward rests on the local-monitoring spike of the roadmap.
 
 ## Session
 
@@ -18,14 +18,15 @@ see [README](README.md#spikes).
 2. The script runs on its own pseudo-terminal (gdb's `set inferior-tty`), which the launcher opens before it starts
    gdb. A small reader process, forked by the launcher, copies everything the script writes to a file in the session's
    private temporary directory, and removes that directory when the pty closes. The Output pane reads the file,
-   dropping the pty's `\r`. With a plain file instead, Python buffers the script's output in blocks and the pane stays
+   dropping the pty's `\r` and every ANSI escape sequence: on a pty, libraries print colors and progress bars, and
+   the pane shows their text without the escapes. With a plain file instead, Python buffers the script's output in blocks and the pane stays
    empty until exit (measured in S8); with the pty, `sys.stdout.isatty()` is true and output is line-buffered, as in a
    terminal. Measured in S8: 20,001 printed lines were all in the file at a stop mid-run.
    Reading standard input is out of scope for v1: a script that calls `input()` waits until Ctrl-C.
 3. `Tracker.start()` runs to the module's first instruction, `RESUME`. There `Breakpoints.install_agent()` queues
    the agent ([breakpoints.md](breakpoints.md#the-agent)).
 4. Without `--break`, a `pystep` runs to the first line of the script, and the first screen is drawn at the Python
-   level. With `--break LINE` (repeatable), each line is added as with `pybreak`, then a `continue` runs to the
+   level. With `--break LINE` (repeatable), each line is added as with `pybreak`, then a `pycontinue` runs to the
    first one reached, and that is the first screen. A line with no code moves as `pybreak` moves it; a line past
    the end fails before the program starts, with `pybreak`'s error. If no breakpoint is reached, the first screen
    is the exit screen.
@@ -37,7 +38,7 @@ The state carries the level of the last command. The level chooses the panes
 
 | Level | Set by | Where the process is |
 |---|---|---|
-| `python` | `pystep`, `continue`, the start | At an instruction start that begins a line |
+| `python` | `pystep`, `pynext`, `pyfinish`, `pycontinue`, the start | At an instruction start that begins a line, or for `pyfinish` the caller's next instruction |
 | `bytecode` | `opstep` | At an instruction start |
 | `c` | `cstep`, `cdive`, `pyreturn` | At a C line in the eval loop or in a C function below it |
 
@@ -46,19 +47,24 @@ The state carries the level of the last command. The level chooses the panes
 | Command | Alias | Arguments |
 |---|---|---|
 | `pystep` | `pn` | none |
+| `pynext` | `po` | none |
+| `pyfinish` | `pf` | none |
 | `opstep` | `on` | none |
 | `cstep` | `cn` | none |
 | `cdive` | `cd` | none. Replaces gdb's `cd` (change directory), which a session does not need |
 | `pyreturn` | `cr` | none |
 | `pybreak` | `pb` | `LINE` to add, `-d LINE` to remove, none to list |
-| `continue` | | none, replaces gdb's own `continue` (and with it gdb's `c` alias, verified on gdb 15.1) |
+| `pycontinue` | `pc` | none |
 | `output` | | none: prints everything the script printed so far |
 | `spyc show` / `spyc hide` | | a pane name ([state-and-render.md](state-and-render.md#panes)) |
 | `spyc generated` | | `on` or `off` |
 
 - An empty line repeats the last of these commands, as gdb does for its own.
-- gdb's own commands still work. One that moves the process (`step`, `next`, `finish`, gdb's `continue` under
-  another name) is followed by `resync()` and a redraw at the `c` level, so the screen never lies.
+- gdb's own commands still work, `continue` and `c` included: SPyC does not replace them. SPyC itself resumes the
+  process with `gdb.execute('continue')`, so a SPyC command named `continue` would call itself until Python's
+  recursion limit (found in the second review, `cmdtest2.py`). One of gdb's commands that moves the process
+  (`step`, `next`, `finish`, `continue`) is followed by `resync()` and a redraw at the `c` level, so the screen
+  never lies.
 - After the program has exited, every stepping command raises `gdb.GdbError('The program has exited')`.
 - Arguments are checked before anything runs: `gdb.GdbError(f'pybreak takes a line number, not {arg!r}')`.
 
@@ -91,8 +97,43 @@ Runs to the next line of the script, following calls into script functions and r
 
 This is the rule `sys.monitoring` uses for LINE events *(3.15, `_Py_call_instrumentation_line` in
 `Python/instrumentation.c`)*: an event only when the line differs from the previous instruction's. A loop on one
-line (`while n: n -= 1`) is one step. pdb, which still uses `sys.settrace` by default, stops on such a line at every
-iteration.
+line (`while n: n -= 1`) is one step. pdb stops on such a line at every iteration: *(3.15)* `python -m pdb` and
+`breakpoint()` use its `monitoring` backend (`Lib/pdb.py`), which also listens to JUMP events, and a backward jump
+stops it.
+
+### Fast-forward
+
+A line can run thousands of instructions in the script frame: a comprehension is inlined since 3.12, so
+`squares = [x * x for x in range(2000)]` is 12,016 instruction stops, 8.5 s, for one `pystep` (second review).
+After 200 instruction stops on the same line of the same frame `F` with no frame change, `pystep` finishes the line
+at native speed with the breakpoint agent ([breakpoints.md](breakpoints.md#the-agent)):
+
+1. Suspend the instruction watchpoint. Narrow the frame watchpoint to script frames other than `F`, so a call into a
+   script function, a return and an exception out of `F` still stop as before.
+2. Write 2 into the line map for every line of `F`'s code except the current one, call `restart_events`, and enable
+   local LINE events on `F`'s code. The agent stops on a line marked 1 or 2 and disables every other location, so
+   the current line runs without callbacks after its first.
+3. Continue, and on the agent's stop, normalize it as `pycontinue` does
+   ([breakpoints.md](breakpoints.md#pycontinue)), with the condition that the frame is `F`.
+4. Restore the line map and `F`'s local events, and resume the tracker. The stop is the next line.
+
+A breakpoint on another line still stops there, since 1 and 2 both stop. The screen says
+`Fast-forwarded line N`.
+
+## pynext
+
+Runs to the next line of the current frame `F`, stepping over calls: as `pystep`, but with the frame watchpoint
+narrowed to `F` and `P`, the newest script frame older than `F` (none at module level). A script function called on
+the way runs without stops, and the instruction watchpoint stays on `F`, whose `instr_ptr` no deeper frame writes.
+When `F` returns, yields or unwinds, the stop is in `P` at the instruction after the call, or the program runs to its
+end when there is no `P`. A breakpoint is not checked: `pynext` does not enable the agent.
+
+## pyfinish
+
+Runs until the current frame `F` returns, yields or unwinds: the instruction watchpoint is removed and the frame
+watchpoint narrowed to `P`, as for `pynext`. The stop is the caller's next instruction, at the `python` level, with
+the returned value on the value stack, labeled `res` and marked new. In module code it runs to the end of the
+program.
 
 ## opstep
 
@@ -104,10 +145,11 @@ From the `c` level, it runs the rest of the current instruction, and the C funct
 
 ## Running freely from the c level
 
-Every command that lets the process run (`opstep`, `pystep` and `continue` from the `c` level, the `CALL` path of
-`cdive`, the `finish` of `pyreturn`) first calls `Tracker.resume()`, so both watchpoints are set while it runs: the
-next script instruction, in any frame, stops it. Only the `stepi` loops of `cstep` and `cdive` run with the tracker
-suspended, and they check the frame and `instr_ptr` themselves after every machine instruction.
+Every command that lets the process run (`opstep`, `pystep`, `pynext`, `pyfinish` and `pycontinue` from the `c`
+level, the `CALL` path of `cdive`, the `finish` of `pyreturn`) first calls `Tracker.resume()`, so both watchpoints
+are set while it runs: the next script instruction, in any frame, stops it. Only the `stepi` loops of `cstep` and
+`cdive` run with the tracker suspended, and they check for a new instruction themselves after every machine
+instruction (see `cstep`).
 
 ## C line steps
 
@@ -122,7 +164,7 @@ One **C line step**:
 
 1. Remember the newest C frame and its line.
 2. `stepi` until one of these:
-   - The interpreter's current frame or its `instr_ptr` changed: the step ends (see `cstep`).
+   - The interpreter's current frame changed, or the next instruction started: the step ends (see `cstep`).
    - The same C frame is at the start of a line-table entry for another line: the step ends there.
    - A new C frame was entered. If it has no line information (libc) or its file is under `Include/`, `finish` it and
      go on. Otherwise `stepi` past its entry line (the opening brace) and end there.
@@ -136,20 +178,21 @@ all of `STORE_NAME`, through the dict lookup, is 125 steps in 0.33 s.
 
 Runs to the next C line of the current instruction, or of a C function below it.
 
-1. `Tracker.suspend()`. Record `I`, the current frame's `instr_ptr`, and `F`, `tstate->current_frame`.
+1. `Tracker.suspend()`. Record `F`, `tstate->current_frame`, and `E`, the eval loop C frame that runs it.
 2. Take one C line step.
 3. Look at where it stopped:
    - `tstate->current_frame` is not `F`: the instruction called or returned into Python code. `Tracker.resume()`
      and `next_instruction()`; the step ends at the bytecode level wherever the script runs next.
-   - The current frame's `instr_ptr` is not `I` and the PC is on a prologue line: the next instruction has started,
-     at the same place an `opstep` stops (verified in S6). `resume()`; the step ends at the bytecode level.
-     A change of `instr_ptr` anywhere else is not an instruction start: `YIELD_VALUE` saves its resume point and
-     `RETURN_GENERATOR` moves it mid-instruction. Stepping goes on, and the frame change that follows ends the step.
+   - A `stepi` arrived, in `E`, on a prologue line ([cases.md](cases.md#prologue-lines)) from another line: the
+     next instruction has started, at the same place an `opstep` stops (verified in S6). `resume()`; the step ends
+     at the bytecode level. The test is the prologue line, not a change of `instr_ptr`: in `while True: pass` the
+     next instruction is the same one, so `instr_ptr` never changes, and `YIELD_VALUE` and `RETURN_GENERATOR`
+     change it mid-instruction.
    - The stop is in `generated_cases.c.h` on a line with no source line in the metadata (scaffolding), or on one
      whose source line is compiled out ([cases.md](cases.md#compiled-out-lines)), and `generated` is off:
      go back to 2.
    - Otherwise the step ends at the `c` level.
-4. If the step ends at the `c` level, the watchpoints stay suspended. The next `opstep`, `pystep` or `continue`
+4. If the step ends at the `c` level, the watchpoints stay suspended. The next command that lets the process run
    resumes them.
 
 Header helpers (`PyStackRef_AsPyObjectBorrow`, `Py_INCREF`) are stepped over because they are one-line casts and
@@ -200,7 +243,8 @@ on `object_new` (`object` has no `tp_vectorcall`).
 1. `Tracker.suspend()`. Record `I`, `F` and the gdb frame depth.
 2. `stepi` until one of these:
    - A new C frame appears that is not plumbing (below): `stepi` past its entry line and land there, at the `c` level.
-   - The current frame or its `instr_ptr` changes, as in `cstep`: the instruction ended without a C call to show.
+   - The current frame changes or the next instruction starts, as in `cstep`: the instruction ended without a C
+     call to show.
      Resume the tracker, stop at the next instruction, and say `f'{opname} calls no C function'`.
    - 20,000 machine instructions pass (about 8 s): stop where the process is and say
      `'Stopped after 20000 instructions without a call'`.
@@ -218,7 +262,7 @@ on `object_new` (`object` has no `tp_vectorcall`).
 From inside a dived function, `cdive` continues the same search from where the process is, so it finds the next
 function in call order, deeper or later.
 
-Verified in S5 with gdb's `step` and again in S6 with `stepi` (0.01 to 0.13 s each): `LOAD_NAME` lands on `_PyEval_LoadName`, `STORE_NAME` on `PyDict_SetItem`,
+Verified in S5 with gdb's `step` and again in S6 with `stepi` (0.01 to 0.25 s each): `LOAD_NAME` lands on `_PyEval_LoadName`, `STORE_NAME` on `PyDict_SetItem`,
 `BUILD_LIST` on `_PyList_FromStackRefStealOnSuccess`, `BINARY_OP_MULTIPLY_INT` on `_PyCompactLong_Multiply`,
 `LOAD_ATTR` on `_PyObject_GetAttrStackRef` or `_PyObject_GetMethodStackRef`, `UNPACK_SEQUENCE` on
 `_PyEval_UnpackIterableStackRef`, an unspecialized `FOR_ITER` on `_Py_Specialize_ForIter`, and `IMPORT_NAME` on
@@ -236,9 +280,10 @@ Finishes the C functions below the eval loop and returns to the instruction's ow
   script), the process stops there, at the bytecode level.
 - At the eval loop already, it raises `gdb.GdbError('Already in the eval loop: use opstep to go on')`.
 
-## continue and pybreak
+## pycontinue and pybreak
 
-As specified in [breakpoints.md](breakpoints.md). The step ends at the `python` level.
+As specified in [breakpoints.md](breakpoints.md). The step ends at the `python` level, on the breakpoint line's
+first instruction, normalized so that `cstep` from there starts at that instruction's own C code.
 
 ## Interface
 
@@ -254,11 +299,13 @@ class Session:
 
     def start(self) -> DebuggerState: ...
     def pystep(self) -> DebuggerState: ...
+    def pynext(self) -> DebuggerState: ...
+    def pyfinish(self) -> DebuggerState: ...
     def opstep(self) -> DebuggerState: ...
     def cstep(self) -> DebuggerState: ...
     def cdive(self) -> DebuggerState: ...
     def pyreturn(self) -> DebuggerState: ...
-    def cont(self) -> DebuggerState: ...
+    def pycontinue(self) -> DebuggerState: ...
     def resync(self) -> DebuggerState: ...
 ```
 
@@ -368,6 +415,48 @@ Example: scripted session
 Example: start at a line
   Given: tests/scripts/long_loop.py
   When: spyc run --commands steps.txt --break 9 tests/scripts/long_loop.py, with steps.txt holding "pn"
-  Then the first screen is at line 9 of <module>, reached in less than 5 seconds
+  Then the first screen is at line 9 of <module>, with no watchpoint stop before it
   And the next screen is at line 10
+```
+
+```
+Example: pystep over a comprehension
+  Given: 1 squares = [x * x for x in range(2000)] / 2 print(len(squares))
+  When: the session starts at line 1, then pystep
+  Then the stop is line 2, after at most 250 instruction stops, and the message is "Fast-forwarded line 1"
+```
+
+```
+Example: pystep over a comprehension that calls the script
+  Given: 1 def sq(x): / 2     return x * x / 3 squares = [sq(x) for x in range(2000)]
+  When: the session reaches line 3, then pystep 201 times
+  Then the stops alternate between line 2 in sq and line 3 in <module>, with no fast-forward
+```
+
+```
+Example: pynext over a call
+  Given: 1 def add(a, b): / 2     return a + b / 3 x = add(1, 2) / 4 print(x)
+  When: the session reaches line 3, then pynext
+  Then the stop is line 4 of <module>, with no stop in add
+```
+
+```
+Example: pyfinish
+  Given: the add() script, stopped at line 2 in add
+  When: pyfinish
+  Then the stop is STORE_NAME x on line 3 of <module>, and the top value is res int 3, marked new
+```
+
+```
+Example: next instruction on the same address
+  Given: 1 n = 0 / 2 while True: pass, at JUMP_BACKWARD on line 2
+  When: cstep until the level is bytecode
+  Then the stop is JUMP_BACKWARD again, at its prologue line
+```
+
+```
+Example: gdb's continue still works
+  Given: tests/scripts/loop.py at line 3, and a gdb breakpoint set with "break builtin_print"
+  When: the gdb command continue
+  Then the screen is redrawn at the c level in builtin_print, and opstep goes on from there
 ```

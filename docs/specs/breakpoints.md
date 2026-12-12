@@ -1,13 +1,13 @@
-# Breakpoints and continue
+# Breakpoints and pycontinue
 
-`rc_spyc/gdb/breakpoints.py`. `pybreak` and `continue`: run to a line of the script at native speed.
+`rc_spyc/gdb/breakpoints.py`. `pybreak` and `pycontinue`: run to a line of the script at native speed.
 
 Rests on spikes S2 and S2b (see [README](README.md#spikes)).
 
 ## The problem
 
 The [tracker](tracker.md) stops at every instruction of the script: about 0.45 ms each, so a million instructions take
-about 7 minutes. `continue` must run the program at full speed and stop only at a breakpoint line.
+about 7 minutes. `pycontinue` must run the program at full speed and stop only at a breakpoint line.
 
 ## Mechanism
 
@@ -31,8 +31,12 @@ A small piece of Python, the **agent**, runs once in the debugged process. It is
   breaker right after its prologue, so the pending call runs before any line of the script. Verified in S2b: the
   first instructions of the script after the agent ran were `LOAD_CONST`, `MAKE_FUNCTION`, `STORE_NAME`, with no
   instrumentation.
-- The agent's source is `exec`'d in a fresh namespace (`{'__name__': '_spyc'}`), so the script's `__main__` globals
-  are untouched.
+- The string that `PyRun_SimpleString` runs is a single statement, `exec(compile(SRC, '<spyc>', 'exec'),
+  {'__name__': '_spyc'})`, so it binds nothing in the script's `__main__`, and the agent's code objects have the file
+  name `<spyc>`, which the call stack hides ([frames.md](frames.md#mixed-call-stack)).
+- The agent catches every exception, in its setup and in its callback. *(3.15)* A pending call that fails makes the
+  instruction that ran it raise, which would be the script's first `RESUME`. If its setup fails, the agent reports
+  a line map of 0 and `pybreak` says breakpoints are unavailable.
 - It claims a free `sys.monitoring` tool id, trying 4 then 3 (0, 1, 2 and 5 are reserved for debuggers,
   coverage, profilers and optimizers). If neither is free it does nothing, and `pybreak` says breakpoints are
   unavailable. The claim is visible to the script: a script that calls `sys.monitoring.use_tool_id(4, ...)` itself
@@ -40,9 +44,9 @@ A small piece of Python, the **agent**, runs once in the debugged process. It is
 - It is installed at start, not at the first `pybreak`, because a pending call runs only when the interpreter next
   checks its eval breaker: injecting it later would run the program forward before the breakpoint exists.
 - It creates a `bytearray` of 65,536 bytes, the **line map**: byte *n* is 1 when line *n* of the script has a
-  breakpoint.
+  breakpoint, and 2 while the `pystep` fast-forward waits for it ([stepping.md](stepping.md#fast-forward)).
 - It registers a LINE callback that returns `None` after calling `sys.audit('spyc.break', line)` when the code's
-  `co_filename` is the script and the line map has the line, and returns `DISABLE` otherwise.
+  `co_filename` is the script and the line map's byte for the line is not 0, and returns `DISABLE` otherwise.
 - It reports the line map's address to gdb with `sys.audit('spyc.ready', line_map)`. gdb catches it with a
   breakpoint on `sys_audit_impl` conditioned on `$_streq(event, "spyc.ready")`, reads `ob_bytes`, and deletes the
   breakpoint.
@@ -70,18 +74,32 @@ A small piece of Python, the **agent**, runs once in the debugged process. It is
 Clearing writes 0 into the line map. When a code object has no breakpoints left, SPyC calls
 `_PyMonitoring_SetLocalEvents(code, tool, 0)`, which removes all its instrumentation.
 
-### Continue
+### pycontinue
 
 1. Suspend the tracker (remove both watchpoints). Only the main thread is followed: a `spyc.break` event raised by
    another thread is ignored and the process continues.
 2. Enable a breakpoint on `sys_audit_impl` with the condition `$_streq(event, "spyc.break")`.
-   It is enabled only during `continue`, so stepping through a breakpoint line never stops in the agent.
+   It is enabled only during `pycontinue`, so stepping through a breakpoint line never stops in the agent.
 3. Continue the process.
-4. On the stop, disable that breakpoint, call `Tracker.resync()`, and report the script frame. Its current
-   instruction is the breakpoint line's first instruction, not yet run. The next `opstep` runs it.
+4. On the stop, disable that breakpoint and normalize the stop (below).
 5. If the process exits, report the exit status.
 
-Without any breakpoint, `continue` runs to the end with no agent breakpoint and no watchpoints.
+Without any breakpoint, `pycontinue` runs to the end with no agent breakpoint and no watchpoints.
+
+### Normalizing the stop
+
+The audit breakpoint stops deep inside the agent: in `sys_audit_impl`, called by the agent's Python callback,
+called by `_Py_call_instrumentation_line`, inside `INSTRUMENTED_LINE` in the script frame `F`. A `cstep` from there
+would walk through the agent. So SPyC moves the stop to where an `opstep` would have stopped:
+
+1. Read `F`, the newest script frame, and the original opcode of its current instruction from the code's
+   monitoring data. *(3.15)* After the callback returns, `INSTRUMENTED_LINE` dispatches to that opcode's `TARGET`,
+   whose prologue line runs again.
+2. Set a temporary breakpoint on that `TARGET`'s prologue line ([cases.md](cases.md#prologue-lines)) with the
+   condition `frame == F`, and continue.
+3. On the stop, call `Tracker.resync()` and report `F`. Its current instruction is the breakpoint line's first
+   instruction, not yet run, and the PC is at its start in the eval loop. The next `opstep` runs it; a `cstep`
+   steps through its own C code.
 
 ## What the user sees
 
@@ -100,7 +118,7 @@ class Breakpoints:
     """
     The script's breakpoints and the agent that reports them.
 
-    :param tracker: The tracker to suspend and resync around ``continue``.
+    :param tracker: The tracker to suspend and resync around ``pycontinue``.
     """
 
     def install_agent(self) -> None: ...
@@ -111,7 +129,7 @@ class Breakpoints:
 ```
 
 - `add()` returns the line the breakpoint was placed on, after moving past lines with no instruction.
-- `run()` is `continue`. It raises `ProgramExited` when the process ends.
+- `run()` is `pycontinue`. It raises `ProgramExited` when the process ends.
 
 ## Errors
 
@@ -127,25 +145,25 @@ class Breakpoints:
 - Code created at run time with `exec` or `compile` has a different `co_filename` object and is not a breakpoint
   target. Lines of the script itself are always found.
 - If the script uses `sys.audit` hooks, they also see the `spyc.ready` and `spyc.break` events.
-- `continue` honours Ctrl-C: gdb stops the process wherever it is, and `resync()` finds the newest script frame.
+- `pycontinue` honours Ctrl-C: gdb stops the process wherever it is, and `resync()` finds the newest script frame.
 
 ## Examples
 
 ```
-Example: continue past a long loop
+Example: pycontinue past a long loop
   Given: tests/scripts/long_loop.py, the S2 target: work(1_000_000), then done = r on line 9
   And: pybreak 9
-  When: continue
-  Then the stop is at line 9 of <module>, in less than 5 seconds
+  When: pycontinue
+  Then the stop is at line 9 of <module>, after one stop of the audit breakpoint and no watchpoint stop
 ```
 
 ```
 Example: a breakpoint inside a loop body
   Given: tests/scripts/long_loop.py, work(10) on line 10, stopped after line 9 (work(1_000_000) has run)
   And: pybreak 4 (total += i), pybreak 11 (print)
-  When: continue, 11 times
+  When: pycontinue, 11 times
   Then the first 10 stops are at line 4 of work, and the 11th at line 11 of <module>
-  And the next continue reports that the program exited with status 0
+  And the next pycontinue reports that the program exited with status 0
 ```
 
 ```
@@ -158,7 +176,7 @@ Example: the agent leaves the script untouched
 
 ```
 Example: specialization after a breakpoint run
-  Given: a breakpoint on line 9 and continue past work(1_000_000)
+  Given: a breakpoint on line 9 and pycontinue past work(1_000_000)
   Then dis.get_instructions(work, adaptive=True) inside the debugged process shows FOR_ITER_RANGE
 ```
 
@@ -172,13 +190,27 @@ Example: blank line
 ```
 Example: a lambda on the breakpoint line
   Given: line 3 is "keys = sorted([3, 1, 2], key=lambda k: -k)"
-  When: pybreak 3, then continue 4 times
+  When: pybreak 3, then pycontinue 4 times
   Then the stops are: <module> line 3, then <lambda> line 3 three times
 ```
 
 ```
 Example: a def line
   Given: lines 1 to 4 assign variables, line 5 is "def helper():"
-  When: pybreak 5 at start, then continue
+  When: pybreak 5 at start, then pycontinue
   Then the stop is <module> line 5 at LOAD_CONST, before MAKE_FUNCTION, not inside helper
+```
+
+```
+Example: cstep from a breakpoint
+  Given: tests/scripts/loop.py, pybreak 3, pycontinue
+  When: cstep
+  Then the C pane shows the first line of the breakpoint line's original instruction, and the call stack has no
+  frame of sys_audit_impl, of the agent or of _Py_call_instrumentation_line
+```
+
+```
+Example: the agent never touches __main__
+  Given: a script that prints sorted(globals())
+  Then the Output pane shows the same names as a run without SPyC
 ```
