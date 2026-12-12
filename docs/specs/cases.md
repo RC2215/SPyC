@@ -1,6 +1,8 @@
 # Cases
 
-`rc_spyc/gdb/cases.py` loads the bytecode metadata of the CPython build; `rc_spyc/_cases_gen.py` generates it.
+`rc_spyc/gdb/cases.py` loads the bytecode metadata of the CPython build inside gdb. `rc_spyc/_cases_gen.py`
+generates it, run by the target interpreter, and `rc_spyc/_cases_cache.py` (stdlib only, used by the launcher and
+the Docker build) finds or makes the cached file. Nothing outside `rc_spyc/gdb/` imports from it.
 The metadata says what each opcode is called, which micro-ops it is made of, what each micro-op takes from the
 value stack and gives back, and which line of `Python/bytecodes.c` each line of the generated interpreter comes from.
 
@@ -38,7 +40,8 @@ source tree. If it has no `Python/bytecodes.c`, the launcher stops with
 ### Cache
 
 The output goes to `$XDG_CACHE_HOME/spyc/cases-<hash>.json` (default `~/.cache/spyc/`), where `<hash>` is the first
-16 hex digits of the SHA-256 of `bytecodes.c` followed by `generated_cases.c.h`. The launcher generates it when the
+16 hex digits of the SHA-256 of `bytecodes.c`, then `generated_cases.c.h`, then `_cases_gen.py` itself, so a new
+SPyC release with a changed generator never reads an old file. The launcher generates it when the
 file is missing, then passes its path to gdb. A rebuilt CPython with changed cases gets a new file; nothing goes stale.
 The file is written to a temporary name and renamed, so an interrupted run leaves no broken cache.
 
@@ -51,7 +54,7 @@ One JSON object, UTF-8:
 | `version` | int | Schema version, `1` |
 | `source_hash` | str | The full SHA-256 above |
 | `python` | str | The target's version, e.g. `"3.15.3"` |
-| `opcodes` | `{str: str}` | Opcode number (as a string) to name, every real opcode including specialized and instrumented ones |
+| `opcodes` | `{str: str}` | Opcode number (as a string) to name: every real opcode, including specialized and instrumented ones. *(3.15)* The analyzer's `opmap` also holds 11 pseudo-ops (256 to 266, such as `SETUP_FINALLY` and `JUMP`), which never appear in bytecode; they are left out |
 | `instructions` | `{str: Instruction}` | By instruction name |
 | `uops` | `{str: Uop}` | By micro-op name |
 | `labels` | `{str: {"lines": [int, int]}}` | The shared error and unwinding code (`error`, `exception_unwind`, ...) |
@@ -162,14 +165,24 @@ class Cases:
     def source_line(self, generated_line: int) -> SourceLine | None: ...
     def is_prologue(self, generated_line: int) -> bool: ...
     def uop_source(self, uop: str) -> tuple[int, int]: ...
+```
 
-
-def load_cases(source_dir: Path, cache_dir: Path | None = None) -> Path:
+```python
+# rc_spyc/_cases_cache.py, stdlib only
+def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) -> Path:
     """
-    Return the metadata file of the CPython build, generating it unless it is already cached.
-    Note: Runs in the launcher, with the target interpreter.
+    Return the path of the build's metadata file, generating it unless it is already cached.
+    Note: Runs in the launcher's interpreter, and runs ``_cases_gen.py`` with the target interpreter ``python``.
+
+    :param python: The debug CPython.
+    :param source_dir: Root of its source tree.
+    :param cache_dir: Root of the cache. Defaults to ``$XDG_CACHE_HOME/spyc``.
+    :return: The path of the metadata file.
     """
 ```
+
+Errors in `_cases_cache.py` and in loading the file raise `SpycException`; `cases.py` raises `gdb.GdbError` only for
+what a gdb command meets at run time.
 
 `InstructionInfo`, `StackEffect` (inputs and outputs, each a tuple of names) and `SourceLine`
 (`owner`, `part`, `line`) are frozen dataclasses in `cases.py`.

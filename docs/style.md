@@ -84,14 +84,15 @@ class Tracker:
     """
 
 
-def load_cases(source_dir: Path, cache_dir: Path | None = None) -> Cases:
+def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) -> Path:
     """
-    Load the bytecode metadata of the CPython build, generating it unless it is already cached.
+    Return the path of the build's metadata file, generating it unless it is already cached.
     Note: The metadata is derived from CPython's source, so it is generated locally and never shipped.
 
+    :param python: The debug CPython.
     :param source_dir: Root of the CPython source tree that matches the build.
     :param cache_dir: Root of the cache. Defaults to ``$XDG_CACHE_HOME/spyc``.
-    :return: The opcode names, micro-op chains and line maps of the build.
+    :return: The path of the metadata file.
     """
 ```
 
