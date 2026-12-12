@@ -1,0 +1,2 @@
+class SpycException(Exception):
+    pass

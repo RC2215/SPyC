@@ -281,7 +281,7 @@ are tried on real scripts early. See [the roadmap](roadmap.md).
 - `pybreak`, `pycontinue` and `spyc run --break LINE`.
 - The wide layout.
 - `spyc run -c CODE`.
-- `spyc check`, the PyPI package and the unit tests on Python 3.10 to 3.15.
+- `spyc check` and the PyPI package.
 - The explanations of every instruction, with the coverage check as a gate.
 
 **Out:**

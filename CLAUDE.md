@@ -57,13 +57,15 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
   Ask before adding a dependency.
 - **When unsure, ask.** Ask RC2215 instead of guessing. Never guess CPython internals:
   check the CPython source at the exact tag of the supported build.
-- **Update `CHANGELOG.md`** with every user-visible change, under `## [Unreleased]`,
-  in the [Keep a Changelog](https://keepachangelog.com) format (`Added`, `Changed`, `Fixed`, `Removed`).
+- **No `CHANGELOG.md` yet.** It is added with the first release (task 27 of the roadmap), in the
+  [Keep a Changelog](https://keepachangelog.com) format. Until then, do not create or update one.
 - **Definition of done:**
   - pre-commit and the unit tests pass, and the integration tests pass for any change to the gdb side.
     A skipped gdb test is not a pass: if gdb or the debug build is missing, say so.
   - The change is run for real, without the interactive UI:
     `spyc run --commands steps.txt tests/scripts/<script>.py` runs the commands in the file and prints each screen.
+  - `/simplify` was run on the change after every update, before the push, and its findings were applied.
+    A finding that was skipped is named in the report, with the reason.
   - The report is honest: what was verified, what was skipped, and what still fails.
 
 ## Commands
@@ -77,8 +79,8 @@ poetry run pytest -m gdb               # integration tests, run inside the Docke
 
 Run pre-commit and the unit tests before every commit.
 
-The repository starts with the docs only. Until the scaffolding task adds `pyproject.toml`, the pre-commit config,
-`tests/` and `CHANGELOG.md`, these commands do not run yet: say so instead of working around them.
+The repository starts with the docs only. Until the scaffolding task adds `pyproject.toml`, the pre-commit config
+and `tests/`, these commands do not run yet: say so instead of working around them.
 
 ## Layout
 

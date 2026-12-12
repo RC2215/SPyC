@@ -1,0 +1,60 @@
+[project]
+name = "rc-spyc"
+version = "0.1.0.dev0"
+description = "More than Python, less than C."
+authors = [
+    { name = "RC2215", email = "88962047+RC2215@users.noreply.github.com" },
+]
+readme = "README.md"
+license = "MIT"
+keywords = ["cpython", "bytecode", "gdb", "debugger", "learning"]
+requires-python = ">=3.10,<4.0"
+dynamic = ["classifiers"]
+
+[project.scripts]
+spyc = "rc_spyc.cli:main"
+
+[project.urls]
+Repository = "https://github.com/rc2215/spyc"
+
+[tool.poetry]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Software Development :: Debuggers",
+    "Typing :: Typed",
+]
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.17.7"
+mypy = "^2.4.1"
+pytest = "^9.2.0"
+pre-commit = "^4.3.0"
+
+[tool.ruff]
+line-length = 120
+show-fixes = true
+extend-exclude = ["docs/**/*.md"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP", "W", "ICN"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.mypy]
+python_version = "3.10"
+files = ["rc_spyc"]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not gdb'"
+markers = ["gdb: runs a script under gdb, inside the Docker image"]
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

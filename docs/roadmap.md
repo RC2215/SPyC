@@ -15,14 +15,14 @@ SPyC shows what pdb cannot.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 1 | `claude/scaffolding` | `pyproject.toml` (PEP 621, poetry-core), the `rc_spyc` package with `exceptions.py` and `py.typed`, pre-commit (ruff, mypy, poetry checks), pytest, `CHANGELOG.md`, `tests/scripts/loop.py`, workflows `pre-commit.yaml` and the `unit` job of `tests.yaml` on Python 3.12, the image's | [packaging: repository layout, CI](specs/packaging.md#repository-layout) | M |
+| 1 | `claude/scaffolding` | `pyproject.toml` (PEP 621, poetry-core), the `rc_spyc` package with `exceptions.py` and `py.typed`, pre-commit (ruff, mypy, poetry checks), pytest, `tests/scripts/loop.py`, workflows `pre-commit.yaml` and the `unit` job of `tests.yaml` on Python 3.10 to 3.15 | [packaging: repository layout, CI](specs/packaging.md#repository-layout) | M |
 | 2 | `claude/docker-image` | `Dockerfile`, and the `gdb` job of `tests.yaml` that builds and caches it and runs `pytest -m gdb`. Includes two open checks: do GitHub-hosted runners give hardware watchpoints inside Docker, and is `--cap-add=SYS_PTRACE` still needed | [packaging: Docker image, CI](specs/packaging.md#docker-image) | L |
-| 3 | `claude/gdb-session` | `spyc run` and `spyc --version` with the image's paths, `execvp` into gdb, `session.json`, the private directory, `rc_spyc.gdb.main()`, the program's exit. The script's output goes to the terminal until task 12 | [packaging: launcher, spyc run](specs/packaging.md#launcher), [stepping: start](specs/stepping.md#start) | M |
+| 3 | `claude/gdb-session` | `spyc run` and `spyc --version` with the image's paths, `execvp` into gdb, `session.json`, the private directory, `rc_spyc.gdb.main()`, the program's exit, and `types-gdb` for mypy. The script's output goes to the terminal until task 12 | [packaging: launcher, spyc run](specs/packaging.md#launcher), [stepping: start](specs/stepping.md#start) | M |
 | 4 | `claude/cases-generator` | `_cases_gen.py`, `_cases_cache.py` and `_prepare.py`: the metadata file, its cache and the Docker build step | [cases: generation, metadata file, C line mapping](specs/cases.md#generation) | L |
 | 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects with the family head's, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
 | 6 | `claude/tracker-instructions` | Tracker start, the access watchpoint, the prologue-line filter, re-dispatch, `next_instruction()` in one frame | [tracker: start, why an access watchpoint, instruction starts](specs/tracker.md#start) | M |
 | 7 | `claude/value-stack` | `FrameReader` for the module frame: location, the instructions of a line, decoding `_PyStackRef` with immortal and borrowed, the reprs, and `StackLabels` | [frames: reading a frame, instructions of a line, value stack](specs/frames.md#reading-a-frame) | L |
-| 8 | `claude/render-bytecode-c` | The state dataclasses and the renderer's Bytecode, Value stack and C panes, narrow layout, colors and `NO_COLOR`, dim lines, `spyc generated` | [state-and-render](specs/state-and-render.md), [screens: opstep](specs/screens.md#opstep) | M |
+| 8 | `claude/render-bytecode-c` | The state dataclasses and the renderer's Bytecode, Value stack and C panes, narrow layout, colors and `NO_COLOR`, dim lines, `spyc generated`, and `types-Pygments` for mypy | [state-and-render](specs/state-and-render.md), [screens: opstep](specs/screens.md#opstep) | M |
 | 9 | `claude/opstep` | `Session`, `commands.py`, `opstep`, `--commands`, the empty-line repeat, the exit screen | [stepping: session, opstep](specs/stepping.md#session) | M |
 
 ## M2: following the script
@@ -62,7 +62,7 @@ landings, the concepts and the skip entries.
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
 | 26 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (Docker only, stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
-| 27 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+| 27 | `claude/release-0.1.0` | `CHANGELOG.md`, started with 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
 
 ## v1.1: the rest of the design
 
@@ -76,7 +76,7 @@ Planned in detail after 0.1.0, from the same specs, in this order:
 | `claude/break-option` | `spyc run --break LINE` | [stepping: start](specs/stepping.md#start) |
 | `claude/wide-layout` | The wide layout | [state-and-render: layout](specs/state-and-render.md#layout) |
 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) |
-| `claude/spyc-check` | `spyc check`, the 11 checks, and the unit tests on Python 3.10 to 3.15 | [packaging: spyc check](specs/packaging.md#spyc-check) |
+| `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) |
 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) |
 | `claude/explanations-batch-N` | The remaining entries, and the coverage check as a gate | [explanations](specs/explanations.md) |
 | `claude/release-0.2.0` | `CHANGELOG.md` for 0.2.0, the version, then RC2215 tags `v0.2.0` | [design: release](design.md#release) |

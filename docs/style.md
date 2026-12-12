@@ -70,7 +70,7 @@ line length 120, mypy strict. The rest is convention:
 
 ### Docstrings
 
-Public classes, functions and methods get a docstring. Private helpers usually do not.
+Public classes, functions and methods get a docstring. Private helpers and exception classes usually do not.
 Quotes on their own lines, reST fields, constructor parameters documented on the class:
 
 ```python
@@ -118,8 +118,9 @@ def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) ->
 - Metadata lives in `[project]`. `[tool.poetry]` holds only what PEP 621 cannot (classifiers through `dynamic`).
 - `requires-python = ">=3.10,<4.0"`. The package ships `py.typed` and the `Typing :: Typed` classifier.
 - No runtime dependencies. Dev dependencies use carets in `[tool.poetry.group.dev.dependencies]`.
-- mypy checks the package only (`files = ["rc_spyc"]`). Its pre-commit hook lists `types-gdb` and `types-Pygments`
-  in `additional_dependencies` and uses `pass_filenames: false`.
+- mypy checks the package only (`files = ["rc_spyc"]`) and its pre-commit hook uses `pass_filenames: false`.
+  Type stubs (`types-gdb`, `types-Pygments`) are added, to the dev dependencies and to the hook's
+  `additional_dependencies`, by the first task whose code imports the package.
 - pre-commit hooks are pinned to commit SHAs with a `# frozen: vX.Y.Z` comment.
 - Workflows are `.github/workflows/<name>.yaml` (not `.yml`): `pre-commit.yaml`, `tests.yaml`.
   Actions pinned to a SHA with a version comment, `permissions: contents: read`, a `concurrency` group,

@@ -13,6 +13,8 @@ spyc check [--python PATH] [--cpython-src DIR] [-v]
 spyc --version
 ```
 
+`spyc --version` prints `spyc X.Y.Z`, read with `importlib.metadata` only when the option is given.
+
 | Option | Default | Meaning |
 |---|---|---|
 | `--python` | `$SPYC_PYTHON` | The debug CPython. Required outside the Docker image |
@@ -119,7 +121,7 @@ uid 1000; `--user "$(id -u):$(id -g)"` makes them the host user's. The cache doe
 
 ```
 rc_spyc/
-  __init__.py        __version__
+  __init__.py        empty: gdb's Python imports the package without its installed metadata
   cli.py             the launcher, spyc check
   exceptions.py      SpycException
   _cases_gen.py      run by the target interpreter, stdlib only
@@ -158,7 +160,7 @@ a `concurrency` group that cancels older runs of the same ref, `timeout-minutes`
 | Workflow | Runs on | Jobs |
 |---|---|---|
 | `pre-commit.yaml` | pull requests, pushes to `main` | `pre-commit run --all-files` |
-| `tests.yaml` | pull requests, pushes to `main` | `unit`: Python 3.10 to 3.15, `poetry install`, `pytest`; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
+| `tests.yaml` | pull requests, pushes to `main` | `unit`: `poetry install` and `poetry run pytest`, on Python 3.10 to 3.15; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
 | `publish.yaml` | tags `v*` | `poetry build`, then publish to PyPI with trusted publishing (`id-token: write` in that job only, environment `pypi`) |
 
 Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. The first CI task checks it
