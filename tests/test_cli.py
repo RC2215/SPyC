@@ -22,5 +22,6 @@ def test_no_arguments_prints_help(capsys):
 def test_package_imports_without_metadata(pytestconfig):
     code = 'import rc_spyc.exceptions; print(rc_spyc.exceptions.SpycException.__name__)'
     root = pytestconfig.rootpath
-    result = subprocess.run([sys.executable, '-S', '-c', code], capture_output=True, text=True, cwd=root)
+    command = [sys.executable, '-S', '-c', code]
+    result = subprocess.run(command, check=False, capture_output=True, text=True, cwd=root)
     assert result.stdout == 'SpycException\n', result.stderr

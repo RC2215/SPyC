@@ -37,7 +37,7 @@ show-fixes = true
 extend-exclude = ["docs/**/*.md"]
 
 [tool.ruff.lint]
-select = ["B", "E", "F", "I", "UP", "W", "ICN"]
+select = ["B", "E", "F", "I", "UP", "W", "ICN", "SIM", "C4", "PERF", "PL", "RUF", "PT"]
 
 [tool.ruff.format]
 quote-style = "single"

@@ -24,7 +24,7 @@ The code, test, tooling and docs conventions of SPyC. Loaded by `CLAUDE.md`.
 
 ## Python style
 
-Tooling enforces most of it: ruff (`B, E, F, I, UP, W, ICN`), ruff format with single quotes,
+Tooling enforces most of it: ruff (`B, E, F, I, UP, W, ICN, SIM, C4, PERF, PL, RUF, PT`), ruff format with single quotes,
 line length 120, mypy strict. The rest is convention:
 
 - Single quotes. Double quotes only inside f-string expressions or when the text has a single quote.
