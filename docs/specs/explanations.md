@@ -1,0 +1,155 @@
+# Explanations
+
+`rc_spyc/gdb/explain.py` reads `rc_spyc/gdb/explanations.json`; `tools/explanations/` holds the checks that keep it
+right. The explanations are short English texts written ahead of time, one per symbol, shown in a dim line under
+the pane they belong to. Nothing is generated at run time.
+
+## What is covered
+
+The inventory, generated from the 3.15.3 build by `tools/explanations/inventory.py` (symbol names only), lists the
+candidates:
+
+| Kind | Key | Count (3.15.3) | Shown under |
+|---|---|---|---|
+| `instruction` | Opcode name: base and specialized | 133 base, 91 specialized | Bytecode |
+| `uop` | Micro-op name, only where it says more than its instruction | up to 243 | C, in the eval loop |
+| `macro` | A C macro or helper that recurs in `bytecodes.c` (`EXIT_IF`, `DEOPT_IF`, `PyStackRef_CLOSE`, ...) | 52 | C, when the current line uses it |
+| `function` | A C function `cdive` lands on often | about 40 | C, in that function |
+| `concept` | An idea the screen shows without naming it | 14 | Value stack |
+| `skip` | The one entry for lines that are safe to skip | 1 | C, on a dim line |
+
+The target is about 300 entries for v1. Instructions are complete; for the other kinds the inventory's tier A is
+the list, and an entry is added later only with its checks.
+
+- **Functions:** the list comes from a corpus, `tests/corpus/*.py` (a loop, a function call, a class, a dict,
+  a comprehension, string formatting, an exception, a generator, an import). The tool `tools/explanations/landings.py`
+  runs `cdive` on every instruction of the corpus and counts where it lands. The most frequent landings, up to 40,
+  get an entry.
+- **Concepts** have triggers on the value stack, checked in order, and the first match is shown: a borrowed
+  reference (`stackref-borrowed`), a tagged int (`tagged-int`), a `NULL` (`stack-null`), a value marked new
+  (`value-stack`).
+- **Instruction instrumented for a breakpoint:** the `INSTRUMENTED_LINE` entry, shown with the original instruction's.
+
+## Form
+
+- At most 2 lines of the 100-column screen: 200 characters, plain text, no Markdown.
+- Says what the symbol does and why it is interesting to a Python developer. Does not repeat the symbol's name,
+  which the screen already shows before it.
+- Present tense, no "we", no "simply" or "just".
+- `assert`, statistics (`STAT_INC`) and free-threaded-only code (`#ifdef Py_GIL_DISABLED`) share the `skip` entry.
+
+## File
+
+`rc_spyc/gdb/explanations.json`, UTF-8, shipped in the package. It is SPyC's own text (MIT).
+
+```json
+{
+  "version": 1,
+  "cpython": "3.15",
+  "entries": {
+    "BINARY_OP_ADD_INT": {
+      "kind": "instruction",
+      "text": "Adds two ints. CPython saw that both sides were small ints, so it swapped the generic BINARY_OP for this fast path; a non-int sends it back.",
+      "evidence": [
+        {"file": "Python/bytecodes.c", "fingerprint": "f804590518c7"}
+      ],
+      "snippet": "total = 0\nfor i in range(3):\n    total += i",
+      "reaches": "BINARY_OP_ADD_INT",
+      "reviews": 2
+    }
+  }
+}
+```
+
+| Field | Content |
+|---|---|
+| `kind` | One of the kinds above |
+| `text` | The explanation |
+| `evidence` | The source lines its claims rest on: a file of the CPython tree and the fingerprint of one line, the first 12 hex digits of the SHA-256 of the line with all whitespace removed |
+| `snippet` | A short Python script that reaches the symbol |
+| `reaches` | What the snippet reaches: an instruction or micro-op name, or a C function |
+| `reviews` | The number of independent reviews that agreed with the entry, 0 to 2 |
+
+The evidence is a fingerprint, not a quote, so the package and the repository hold no CPython source text
+(see [Licensing](../design.md#licensing)). `tools/explanations/show.py` prints the lines behind each fingerprint
+from the local source tree, for writing and reviewing.
+
+## Checks
+
+| Check | Kind | Fails when |
+|---|---|---|
+| Schema | unit | A field is missing, the kind is unknown, the text is over 200 characters or empty |
+| Symbols | unit, with the CPython source | The key is not an instruction or micro-op of the metadata, not a macro defined in the tree, or not a C function defined in the tree |
+| Evidence | unit, with the CPython source | No line of `file` has the fingerprint |
+| Reach | `@pytest.mark.gdb` | Running the snippet under SPyC never reaches `reaches` (an instruction start, or a breakpoint on the C function) |
+| Coverage | unit, with the CPython source | A base or specialized instruction of the build has no entry |
+| Reviews | unit | An entry has `reviews` below 2 |
+
+The checks that need the CPython source run inside the Docker image and in the `gdb` CI job, where the source is.
+They are what moving to a new CPython runs first: every fingerprint that no longer matches names an entry to
+re-check.
+
+## Writing and review
+
+1. Entries are written in batches of about 30, each batch on its own branch.
+2. Each entry is reviewed by two independent reviews, each with the source lines of its evidence, its snippet's
+   output under SPyC, and nothing else. A review answers: is every claim backed by the evidence, is it right for this
+   build, is it useful to a Python developer. An entry is kept when both agree; it is rewritten once when one does
+   not, and dropped when it fails again, leaving the code to speak for itself.
+3. RC2215 reviews the first ten entries to set the style, before the first batch is merged.
+4. The start screen's footer says once: `Explanations were written with AI and checked against the CPython source.
+   Report a wrong one: https://github.com/RC2215/SPyC/issues`.
+
+## Interface
+
+```python
+class Explanations:
+    """
+    The explanation data of one CPython version.
+
+    :param path: The explanations file. Defaults to the one in the package.
+    """
+
+    def get(self, key: str) -> str | None: ...
+    def for_line(self, text: str) -> str | None: ...
+    def for_stack(self, stack: tuple[StackValue, ...]) -> str | None: ...
+```
+
+- `get()` returns the text of an instruction, micro-op, function or concept, or `None`.
+- `for_line()` returns the entry of the first macro the C line uses, or the `skip` entry for a dim line.
+- A missing explanation is never an error: the pane shows the code alone.
+
+## Examples
+
+```
+Example: instruction entry
+  Given: the shipped file
+  Then get('BINARY_OP_ADD_INT') is a text of at most 200 characters that does not contain 'BINARY_OP_ADD_INT'
+```
+
+```
+Example: evidence check
+  Given: an entry whose fingerprint is of "EXIT_IF(!_PyLong_CheckExactAndCompact(value_o));"
+  When: the evidence check runs on the 3.15.3 source
+  Then it passes
+  And with one character of the line changed in a copy of the tree, it fails and names the entry
+```
+
+```
+Example: macro on a line
+  Given: the C line "EXIT_IF(!_PyLong_CheckExactAndCompact(value_o));"
+  Then for_line() is the EXIT_IF entry
+  And for "assert(PyLong_CheckExact(left_o));" it is the skip entry
+```
+
+```
+Example: concept on the stack
+  Given: a value stack with a borrowed int on top
+  Then for_stack() is the borrowed-reference concept
+```
+
+```
+Example: coverage
+  Given: the metadata of 3.15.3
+  Then every base and specialized instruction has an entry
+```
