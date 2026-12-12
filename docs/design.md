@@ -33,7 +33,8 @@ measurements it rests on.
   the first instruction of a breakpoint line runs in its instrumented form, and the screen says so.
 - **Python first:** The user starts at the Python line and zooms in only when they ask for it.
 - **One command:** A Dockerfile builds everything SPyC needs. `pip install rc-spyc` is there for users with a local build.
-- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper.
+- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper, except `continue`
+  and `cd`, which SPyC replaces.
 
 ## Users
 
@@ -63,7 +64,8 @@ docker run -it --rm --cap-add=SYS_PTRACE -v "$PWD:/work" spyc run loop.py
 | `pybreak` | `pb` | | Stop at a line of the script |
 | `continue` | | | Run to the next breakpoint |
 
-An empty line repeats the last command, so stepping is one key. The short aliases avoid gdb's own `n`, `s`, `c` and `p`.
+An empty line repeats the last command, so stepping is one key. The short aliases avoid gdb's own `n`, `s`, `c` and `p`;
+`cd` replaces gdb's change-directory command, which a session does not need.
 
 ### Screen
 
@@ -123,7 +125,8 @@ Everything runs in one gdb process. SPyC adds its commands to gdb's own console 
 - **gdb side** (`rc_spyc/gdb/`) runs in gdb's embedded Python. It tracks the interpreter, builds the state,
   and draws it.
 - **The debugged CPython** runs the user's script directly. Nothing of SPyC is loaded into it, except a few lines
-  that report breakpoints, injected only when the user sets one ([breakpoints.md](specs/breakpoints.md)).
+  that report breakpoints, injected at start and idle until the user sets one. They hold one `sys.monitoring` tool
+  id ([breakpoints.md](specs/breakpoints.md)).
 
 ### State and rendering
 
@@ -189,8 +192,8 @@ Some virtual machines and emulators do not provide them: `spyc check` reports it
   because gdb's own `step` can run away in functions that start with a label (`_Py_dict_lookup`).
 - `cdive` lands on the C function a `CALL` calls, found from the callable on the value stack. For other instructions
   it steps until a new C frame appears below the eval loop, and lands there.
-  It steps over helpers that are plumbing, such as `check_periodics`. When the call is to a Python function it lands
-  on that function's first instruction instead. It lands in the specializer (`_Py_Specialize_*`), because watching
+  It steps over helpers that are plumbing, such as `check_periodics`. When the call is to a Python function of the script it
+  lands on that function's first instruction instead; a Python function from elsewhere has no C function to show. It lands in the specializer (`_Py_Specialize_*`), because watching
   specialization is part of what SPyC teaches. The plumbing list lives in one place and is covered by integration tests.
   Measured: 0.01 to 0.25 s per dive. Details in [stepping.md](specs/stepping.md).
 - `pyreturn` finishes C frames until the eval loop is back on top.
