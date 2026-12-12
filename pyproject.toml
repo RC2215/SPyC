@@ -2,9 +2,6 @@
 name = "rc-spyc"
 version = "0.1.0.dev0"
 description = "More than Python, less than C."
-authors = [
-    { name = "RC2215", email = "88962047+RC2215@users.noreply.github.com" },
-]
 readme = "README.md"
 license = "MIT"
 keywords = ["cpython", "bytecode", "gdb", "debugger", "learning"]
