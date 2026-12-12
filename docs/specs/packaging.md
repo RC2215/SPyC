@@ -163,8 +163,9 @@ a `concurrency` group that cancels older runs of the same ref, `timeout-minutes`
 | `tests.yaml` | pull requests, pushes to `main` | `unit`: `poetry install` and `poetry run pytest`, on Python 3.10 to 3.15; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
 | `publish.yaml` | tags `v*` | `poetry build`, then publish to PyPI with trusted publishing (`id-token: write` in that job only, environment `pypi`) |
 
-Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. The first CI task checks it
-with `spyc check` in the `gdb` job; if they do not, the `gdb` job needs another runner, which RC2215 decides.
+Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. Task 2 checks it in the
+`gdb` job by running checks 8 and 9 of the table above by hand, with gdb in the image, since `spyc check` comes in
+v1.1; if they do not, the `gdb` job needs another runner, which RC2215 decides.
 
 ## Release
 
