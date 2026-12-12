@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude when working on SPyC. Read it fully before changing anything.
+Guidance for Claude when working on SPyC.
 
 > **NEVER create a pull request unless RC2215 explicitly asks for one.**
 > Commit to a branch, push the branch, and stop. Pushing a branch is never a request to open a PR.
@@ -26,37 +26,44 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 ## Workflow
 
 - `main` is protected by convention. Never commit or push to it.
-- **NEVER create a PR unless RC2215 explicitly asks for one.** Commit and push to the branch, then stop.
+- Do not create a PR unless RC2215 explicitly asks for one (see the note at the top).
 - One goal per branch and, when asked, one PR per goal. Keep PRs small and reviewable.
 - Branch names are `claude/<short-task-description>`: lowercase, hyphen-separated, a few words that say what the task is,
   e.g. `claude/debug-build-fetcher`, `claude/mixed-stack-view`. No ids, dates or random suffixes.
 - RC2215 reviews and merges every PR. Never merge.
-- Every change comes with tests. A PR with red CI is not done.
+- Every code change comes with tests. A PR with red CI is not done.
 
 ### Commit messages
 
 - A short subject line in sentence case, no trailing period, e.g. `Basic implementation`, `Add debug build fetcher`.
 - A body only when the reason is not obvious from the diff. Plain sentences, wrapped at 72.
-- End with exactly one trailer, `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, after a blank line.
-  No links: no `Claude-Session` URL, no generated-by lines.
+- End with exactly one trailer, after a blank line, naming the model that did the work:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No links: no `Claude-Session` URL, no generated-by lines.
 
 ### Pull requests
 
-- A PR holds exactly one commit. Fold follow-up changes into it (`git commit --amend`) and push with `--force-with-lease`.
+- Review first, squash later. Each major change goes in its own new commit, so RC2215 can review it on its own.
+  Small corrections to a commit under review are amended into it.
+- Once RC2215 approves, squash the branch into one commit and push with `--force-with-lease`.
+  An approved PR holds exactly one commit, so the history on `main` reads one change at a time.
 - The description covers only the changes, written as a developer would: what changed and why, and what to check.
 - No attribution: no "Requested by" line, no project-thread link, no "Generated with Claude Code" footer.
 
 ## Working on a task
 
-- **Plan bigger changes first.** For anything beyond a small fix, post a short plan and wait for RC2215 before writing code.
+- **Plan bigger changes first.** A bigger change touches more than one module, the public API, the design doc
+  or a dependency. Post a short plan and wait for RC2215 before writing code.
 - **Stay in scope.** Do only what the task asks. No unrelated refactors, no extra features.
   Ask before adding a dependency.
 - **When unsure, ask.** Ask RC2215 instead of guessing. Never guess CPython internals:
   check the CPython source at the exact 3.15.x tag of the build.
-- **Update `CHANGELOG.md`** with every user-visible change.
+- **Update `CHANGELOG.md`** with every user-visible change, under `## [Unreleased]`,
+  in the [Keep a Changelog](https://keepachangelog.com) format (`Added`, `Changed`, `Fixed`, `Removed`).
 - **Definition of done:**
   - pre-commit and the unit tests pass, and the integration tests pass for any change to the gdb side.
-  - The change is run for real: `spyc run` on a script in `examples/` for any debugger or UI change.
+    A skipped gdb test is not a pass: if gdb or the debug build is missing, say so.
+  - The change is run for real, without the interactive UI:
+    `spyc run --plain --commands steps.txt examples/<script>.py` runs the commands in the file and prints the result.
   - The report is honest: what was verified, what was skipped, and what still fails.
 
 ## Commands
@@ -69,6 +76,9 @@ poetry run pytest -m gdb               # integration tests, need gdb and the deb
 ```
 
 Run pre-commit and the unit tests before every commit.
+
+The repository starts with the docs only. Until the scaffolding task adds `pyproject.toml`, the pre-commit config,
+`tests/`, `examples/` and `CHANGELOG.md`, these commands do not run yet: say so instead of working around them.
 
 ## Layout
 
@@ -84,8 +94,9 @@ The code runs in three different interpreters. Keep the boundaries strict:
 | `rc_spyc/gdb/` | gdb's embedded Python, >= 3.10 | stdlib, `gdb`, CPython's `libpython.py` |
 | `rc_spyc/_bootstrap.py` | the debugged CPython 3.15 | stdlib only |
 
-Never import a third-party package (`click`, `textual`, ...) from `rc_spyc/gdb/` or `_bootstrap.py`.
-Never import `gdb` outside `rc_spyc/gdb/`.
+Never import a third-party package (`click`, `textual`, ...) from `rc_spyc/gdb/` or `_bootstrap.py`:
+gdb's Python and the debug CPython have nothing installed.
+Never import `gdb` outside `rc_spyc/gdb/`: the module exists only inside a running gdb.
 
 ## Style
 

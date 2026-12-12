@@ -79,6 +79,8 @@ the new state as a structured record. The host never parses console text.
 - `--python` and `SPYC_PYTHON` use a local debug build instead of the downloaded one.
 - `--cpython-src` and `SPYC_CPYTHON_SRC` use a local CPython source tree for C sources and gdb helpers.
 - `--plain` opens the gdb console instead of the split view.
+- `--commands FILE` (with `--plain`) runs the SPyC commands in the file, prints each result, and exits.
+  It makes every session scriptable, for tests and for checking a change without the interactive UI.
 - `spyc cache` lists and clears the cache.
 
 Before starting, it checks that gdb is installed and recent enough, and fails with a short message that says how to fix it.
@@ -144,6 +146,7 @@ Before starting, it checks that gdb is installed and recent enough, and fails wi
 - Linux on x86_64, CPython 3.15 (the build SPyC downloads, or a local `-O0 -g3` build).
 - `spyc run` of a single script, with arguments.
 - `pystep`, `cdive`, `pyreturn`, `mixed`, `pybreak`, `continue`, in the split view and in `--plain`.
+- `--commands FILE` for scripted sessions.
 - The debug-build fetcher with checksum verification, and `spyc cache`.
 
 **Out:**
@@ -160,11 +163,12 @@ Before starting, it checks that gdb is installed and recent enough, and fails wi
   and the TUI (with a fake session). No gdb and no network.
 - **Integration tests** (`@pytest.mark.gdb`) run scripts from `tests/scripts/` under real gdb with the debug build,
   and assert where `cdive` lands and what the mixed stack shows. These catch wrong C landings that look right at a glance.
-- CI runs pre-commit and unit tests on every PR, and the integration tests on Ubuntu with gdb and the cached debug build.
+- CI runs pre-commit and unit tests on every PR. A separate `gdb` job installs gdb from apt, fetches the debug build
+  with SPyC itself, caches it, and runs the integration tests.
 
 ## Release
 
-- Semantic versioning, starting at `0.1.0`. Changes are listed in `CHANGELOG.md`.
+- Semantic versioning, starting at `0.1.0`. Changes are listed in `CHANGELOG.md`, in the Keep a Changelog format.
 - `pypi.yaml` publishes `rc-spyc` to PyPI from a tag, using trusted publishing.
 - `build-cpython.yaml` builds the debug CPython archive for a given 3.15.x tag and attaches it to a GitHub Release.
   Its checksum is added to `_builds.py` in a regular PR.

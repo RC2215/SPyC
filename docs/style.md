@@ -11,8 +11,8 @@ The code, test, tooling and docs conventions of SPyC. Loaded by `CLAUDE.md`.
   before a tool-specific or home-grown one.
 - **Extend, do not wrap:** Build on the framework by subclassing and overriding its hooks, and delegate to `super()`.
   Expose extension points as injected classes (`reader_class: type[FrameReader] = FrameReader`) and overridable properties.
-- **Decouple through events:** Core logic emits, observers (UI, progress, logging) subscribe. The core never
-  imports the presentation layer, and costs nothing when nobody listens.
+- **Dependencies point inward:** The UI depends on `Session`, never the reverse. The core returns plain state
+  (`DebuggerState`) and never imports the CLI or the TUI, so each is tested on its own.
 - **Fail early and precisely:** Validate arguments at construction time. Raise the package's own exception
   and name the offending values: `f'Unknown options for {command}: {", ".join(unknown)}'`.
 - **Always clean up:** Anything started (a progress bar, a process, a breakpoint) is stopped in a `finally`
@@ -21,7 +21,6 @@ The code, test, tooling and docs conventions of SPyC. Loaded by `CLAUDE.md`.
 - **Whitelists are constants:** Fixed sets of allowed names are `Final[frozenset[str]]`.
 - **Quiet by default, honest when asked:** Logs go to stderr, colors only on a TTY, files are written in UTF-8.
   Verbosity rises with `-v`.
-- **Pinned supply chain:** Pre-commit hooks and CI actions are pinned to commit SHAs.
 
 ## Python style
 
@@ -37,7 +36,8 @@ line length 120, mypy strict. The rest is convention:
 - Protocols and TypedDicts live in `_typing.py`.
 - Each module that logs defines `_logger = logging.getLogger(__name__)` right after the imports.
   Use lazy `%s` arguments: `_logger.warning('Ignoring "%s": cannot apply for %s.', path, kind)`.
-- Errors shown to the user derive from one base, `SpycException(ClickException)`, in `exceptions.py`.
+- Errors derive from one base, `SpycException(Exception)`, in `exceptions.py`, so the core does not depend on Click.
+  The CLI turns a `SpycException` into a Click error at the boundary.
   Inside gdb commands raise `gdb.GdbError`. Messages are short, sentence case, no trailing period,
   and name the value: `f'{version=} is not a supported CPython version'`, `f'A breakpoint at {location!r} already exists'`.
 - `assert` only for internal invariants, never for user input.
@@ -96,7 +96,8 @@ def fetch_build(version: str, cache_dir: Path | None = None) -> Path:
     """
 ```
 
-- First line is an imperative sentence ("Wrap", "Register", "Display"). A main class may open with a short tagline.
+- Functions and methods open with an imperative verb ("Wrap", "Register", "Display").
+  Classes open with a noun phrase ("A single debugging session.").
 - Reference other objects with ``:class:`Session` `` and ``:func:`fetch_build` ``.
 - A module docstring only when the module carries a concept worth explaining,
   with a `Classes:` and `Functions:` summary at the end.
@@ -117,13 +118,16 @@ def fetch_build(version: str, cache_dir: Path | None = None) -> Path:
 - Metadata lives in `[project]`. `[tool.poetry]` holds only what PEP 621 cannot (classifiers through `dynamic`).
 - `requires-python = ">=3.10,<4.0"`. The package ships `py.typed` and the `Typing :: Typed` classifier.
 - Runtime dependencies are bounded: `"click>=8.4.0,<9.0.0"`. Dev dependencies use carets in `[tool.poetry.group.dev.dependencies]`.
-- mypy checks the package only (`files = ["rc_spyc"]`). Its pre-commit hook lists the runtime dependencies in
-  `additional_dependencies` and uses `pass_filenames: false`.
+- mypy checks the package only (`files = ["rc_spyc"]`). Its pre-commit hook lists the runtime dependencies and
+  `types-gdb` in `additional_dependencies` and uses `pass_filenames: false`.
+- `rc_spyc._bootstrap` has a mypy override with `python_version = "3.15"`, because it uses `sys.monitoring`.
 - pre-commit hooks are pinned to commit SHAs with a `# frozen: vX.Y.Z` comment.
 - Workflows are `.github/workflows/<name>.yaml` (not `.yml`): `pre-commit.yaml`, `tests.yaml`.
   Actions pinned to a SHA with a version comment, `permissions: contents: read`, a `concurrency` group,
   `timeout-minutes`, and `persist-credentials: false` on checkout.
 - The test matrix covers every supported Python, plus one job on the minimum dependency versions.
+- A separate `gdb` job runs the integration tests on Ubuntu: gdb from apt, the debug build fetched by SPyC itself
+  and kept in `actions/cache`.
 
 ## Docs
 
