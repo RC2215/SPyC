@@ -143,3 +143,21 @@ End with a short report to the maintainer:
   decide. Before roadmap task 9 there are no screens yet: say so.
 - Spec changes made, and anything outside the task that looked wrong, for a later task.
 - Open checks the roadmap row names (such as task 2's questions about watchpoints in Docker), with what was found.
+
+## 13. Learn it
+
+The maintainer wants to understand SPyC's code, not only own it, so end the report with a short "Learn it" section.
+Write it last, after the branch is pushed and the report above is complete. It is an offer, never a gate: the task is
+finished without it, nothing waits for answers, and no later task depends on them.
+
+- **Three questions** about the code this task added. Each tests understanding, not recall: what happens in a case
+  the code handles, why it is written one way and not another, what would break if a line changed. For example:
+  "What happens if a frame returns in the middle of an `opstep`?" rather than "Which class holds the watchpoint?".
+  Point each question at the file it is about.
+- **One small change** for the maintainer to write by hand: a fix, a missing case or a small extension of the new
+  code, sized for fifteen to thirty minutes, with the test that would show it works.
+- **The answers**, in a collapsed block (`<details><summary>Answers</summary> ... </details>`) after the questions,
+  each with the `path:line` that shows it. Where collapsing is not supported, leave the answers out and give them
+  when asked.
+
+Do not ask the maintainer to answer before reading on, and do not wait for a reply.
