@@ -75,22 +75,36 @@ Values from the top of the stack down to the stack base, read as `_PyStackRef`.
 | Bits | Meaning | Shown as |
 |---|---|---|
 | `bits & 3 == 3` | Tagged small int, value `bits >> 2` (arithmetic shift) | `int 2` |
-| `bits == 0` | NULL | `NULL` |
-| otherwise | Object at `bits & ~3`; `bits & 1` means borrowed or deferred | type and repr, "borrowed" in the detail line |
+| `bits & ~3 == 0` | NULL: `PyStackRef_NULL_BITS` is `Py_TAG_REFCNT`, 1 (`pycore_stackref.h:467`). `PyStackRef_ERROR` (2) never stays on the stack | `NULL` |
+| otherwise | Object at `bits & ~3`; `bits & 1` means not owned by the stack: borrowed, deferred or immortal (`None`, `True`, small ints) | type and repr, "borrowed" in the detail line |
+
+The order of the tests matters: the tagged-int test comes first, because a tagged int also has bit 0 set.
 
 Verified in S3 at `BINARY_OP_ADD_INT` in `total += i` with `i = 2`:
 `[int 2 (borrowed), int 1 (borrowed), NULL, range_iterator]`, top first.
 
 ### Labels
 
-Each value gets the name the current instruction's stack effect gives it, from the metadata:
+Labels come from the stack effects in the metadata ([cases.md](cases.md#stack-effect-of-an-instruction)), which
+depend on `oparg`, so `Instruction` carries it.
 
-- The top `len(inputs)` values get the instruction's input names, the last input on top: for
-  `BINARY_OP_ADD_INT (left, right -- res)`, the top is `right` and the one below `left`. They are marked consumed.
-- After a step, the top `len(outputs)` values of the previous instruction get its output names and are marked new.
-- Values below get a role when one is known: the iterator under a `for` loop (`iter`, and `null_or_index` under it)
-  stays labeled while the loop runs.
-- Unnamed values show no label.
+The session keeps, for each frame it has stopped in, a list of labels parallel to that frame's stack, bottom first.
+At each instruction stop in frame `F`, where `P` is the previous instruction that ran **in `F`**:
+
+1. Pop `len(P.inputs)` labels and push `P`'s output names.
+2. If the list's length is not the stack's depth (the first stop in a frame, a resync, an exception), it is reset:
+   values with no known label show none.
+3. The current instruction `I`'s inputs are the top `len(I.inputs)` values. They show `I`'s input names, last input on
+   top. Each is **consumed**, unless an output of `I` at the same depth has the same name: then it is **kept**, and
+   neither marked consumed nor new (`iter` and `null_or_index` in `FOR_ITER_RANGE (iter, null_or_index -- iter,
+   null_or_index, next)`).
+4. The values `P` pushed and did not keep are marked **new**.
+5. Other values show their stored label.
+
+At the `c` level the generated code moves `stack_pointer` in the middle of an instruction and keeps operands in C
+locals (`_BINARY_OP_ADD_INT` reads `left` and `right` into locals; `STORE_NAME` pops before closing `v`).
+The Value stack pane therefore shows the stack **as it was at the start of the current instruction**, read at that
+stop and kept by the session, under the title `Value stack (at the start of BINARY_OP_ADD_INT)`.
 
 ### Reprs
 
@@ -129,12 +143,27 @@ class FrameReader:
 
     def location(self, frame: int) -> PyLocation: ...
     def instructions(self, frame: int) -> tuple[Instruction, ...]: ...
-    def value_stack(self, frame: int, previous: Instruction | None) -> tuple[StackValue, ...]: ...
+    def value_stack(self, frame: int) -> tuple[StackValue, ...]: ...   # decoded, not yet labeled
     def local_values(self, frame: int) -> tuple[tuple[str, str], ...]: ...
     def call_stack(self) -> tuple[StackEntry, ...]: ...
 ```
 
-The returned types are defined in [state-and-render.md](state-and-render.md#debuggerstate).
+```python
+class StackLabels:
+    """
+    The labels of each frame's value stack, kept across stops as described in Labels.
+
+    :param cases: The bytecode metadata of the build.
+    """
+
+    def at_stop(
+        self, frame: int, previous: Instruction | None, current: Instruction, values: tuple[StackValue, ...]
+    ) -> tuple[StackValue, ...]: ...
+    def forget(self, frame: int) -> None: ...
+```
+
+`at_stop()` returns new `StackValue`s with labels and marks; it does not change its input. `forget()` is called when
+a frame returns. The returned types are defined in [state-and-render.md](state-and-render.md#debuggerstate).
 
 ## Errors
 
@@ -162,15 +191,15 @@ Example: new values
 Example: instructions of a line
   Given: tests/scripts/loop.py, line 3, third iteration
   Then instructions() is
-    LOAD_NAME total, LOAD_NAME i, BINARY_OP_ADD_INT +=, STORE_NAME total, JUMP_BACKWARD to FOR_ITER
-  And BINARY_OP_ADD_INT is specialized from BINARY_OP
+    LOAD_NAME total, LOAD_NAME i, BINARY_OP_ADD_INT +=, STORE_NAME total, JUMP_BACKWARD_NO_JIT to FOR_ITER_RANGE
+  And BINARY_OP_ADD_INT is specialized from BINARY_OP, and JUMP_BACKWARD_NO_JIT from JUMP_BACKWARD
 ```
 
 ```
 Example: exception handler
   Given: a script "def boom(): raise ValueError" (line 1-2), "try:" (3), "    boom()" (4),
          "except ValueError:" (5), "    pass" (6)
-  When: the tracker stops at PUSH_EXC_INFO (offset 30, no line in co_linetable)
+  When: the tracker stops at PUSH_EXC_INFO (offset 15 in code units, 30 in bytes; no line in co_linetable)
   Then location().line is 5 and location().handler is True
 ```
 

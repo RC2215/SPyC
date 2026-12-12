@@ -27,6 +27,7 @@ class PyLocation:
 class Instruction:
     offset: int             # in code units
     opname: str             # as it is now, e.g. 'BINARY_OP_ADD_INT'
+    oparg: int              # with EXTENDED_ARG folded in
     argrepr: str
     base: str | None        # the generic instruction it specializes, e.g. 'BINARY_OP'
     current: bool
@@ -38,8 +39,9 @@ class StackValue:
     label: str | None       # from the stack effect, e.g. 'right'
     type_name: str          # 'int', 'NULL', 'range_iterator'
     text: str               # the short repr, '' for NULL
-    consumed: bool          # an input of the current instruction
-    new: bool               # an output of the previous instruction
+    consumed: bool          # an input of the current instruction that it does not keep
+    kept: bool              # an input of the current instruction that it passes through
+    new: bool               # an output of the previous instruction in this frame
     borrowed: bool
 
 
@@ -129,7 +131,8 @@ lines, at most 15 as a window. Under the pane, the explanation of the current mi
 
 ### Value stack
 
-Title `Value stack · BINARY_OP_ADD_INT (left, right -- res)`. One row per value, top first: marker `▶` for consumed
+Title `Value stack · BINARY_OP_ADD_INT (left, right -- res)`, or at the `c` level
+`Value stack (at the start of BINARY_OP_ADD_INT)` ([frames.md](frames.md#labels)). One row per value, top first: marker `▶` for consumed
 values, the label, the type, the repr, and `← consumed` (red) or `← new` (green). `NULL` has no repr.
 At most 10 rows, then `... N more`. An empty stack shows `(empty)`.
 
