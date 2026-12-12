@@ -1,0 +1,182 @@
+# Frames
+
+`rc_spyc/gdb/frames.py`. Turns the addresses the [tracker](tracker.md) reports into what the screen shows:
+the Python location, the instructions of the current line, the value stack, the locals and the mixed call stack.
+It only reads memory: it never calls into the debugged interpreter, except `_Py_GetBaseCodeUnit` (below).
+
+Rests on spikes S1 and S3 (see [README](README.md#spikes)).
+
+## Reading a frame
+
+*(3.15)* From a `_PyInterpreterFrame *frame`:
+
+| Value | How |
+|---|---|
+| Code object | `frame->f_executable.bits & ~3`, checked to be a `PyCodeObject` |
+| Current instruction | `frame->instr_ptr`, a `_Py_CODEUNIT *` |
+| Offset, in code units | `(instr_ptr - code->co_code_adaptive) / sizeof(_Py_CODEUNIT)` |
+| Opcode and oparg | `instr_ptr->op.code`, `instr_ptr->op.arg` |
+| Stack base | `&frame->localsplus[code->co_nlocalsplus]` |
+| Stack top | the `stack_pointer` local of the `_PyEval_EvalFrameDefault` C frame running `frame` |
+| Previous frame | `frame->previous` |
+
+The `stack_pointer` local is readable because the build uses `-O0`. At a C-level stop below the eval loop, gdb selects
+the eval loop's C frame to read it.
+
+### Line numbers
+
+The code's location table (`co_linetable`) is decoded with `libpython.py`'s `parse_location_table()`, once per code
+object, into a list of `(start, end, line)` ranges in code units. The ranges are cached by the code object's address
+for the session.
+
+- An offset with no line (*(3.15)* an exception handler's entry, such as `PUSH_EXC_INFO`) takes the line of the
+  `except` clause it belongs to: the line of the next instruction that has one. When none follows (the cleanup
+  `COPY`, `POP_EXCEPT`, `RERAISE` at the end of a code object), it keeps the frame's last shown line.
+  `PyLocation.handler` is set in both cases.
+- `RESUME` at offset 0 has the `def` line. `pystep` never stops on it (see [stepping.md](stepping.md)).
+
+## Instructions of a line
+
+The Bytecode pane lists every instruction whose offset falls in the current line's ranges.
+
+- The raw bytes of `co_code_adaptive` are read once per code object and line, so specialized opcodes appear as they
+  are now.
+- Inline cache entries are skipped: each opcode's cache size comes from the cases metadata
+  ([cases.md](cases.md#metadata-file)).
+- `EXTENDED_ARG` is folded into the next instruction's oparg, as `dis` does.
+- *(3.15)* An instrumented opcode (`INSTRUMENTED_LINE`, from a breakpoint) is shown with the opcode it stands for,
+  from a gdb call to `_Py_GetBaseCodeUnit(code, offset)`, an exported function. It is the only call into the
+  interpreter.
+- A specialized opcode carries its base: `BINARY_OP_ADD_INT` shows "specialized from `BINARY_OP`", using the family
+  table of the metadata.
+
+### Arguments
+
+The argument column follows `dis`. The metadata records the target CPython's own `dis` tables (`hasname`,
+`hasconst`, `haslocal`, `hasjump`, `hasfree`, `cmp_op`, `_nb_ops`), never gdb's Python's.
+
+| Kind | Shown as | Example |
+|---|---|---|
+| Name (`LOAD_NAME`, `STORE_NAME`, `LOAD_ATTR` with `oparg >> 1`, `LOAD_GLOBAL` with `oparg >> 1`) | the name from `co_names` | `LOAD_NAME total` |
+| Local (`LOAD_FAST*`, `STORE_FAST*`; super-instructions show both) | the name from `co_localsplusnames` | `LOAD_FAST_BORROW_LOAD_FAST_BORROW a, b` |
+| Constant | a short repr from `co_consts` | `LOAD_CONST 'b'` |
+| `LOAD_SMALL_INT` | the oparg | `LOAD_SMALL_INT 3` |
+| `BINARY_OP` family | the operator symbol from `_nb_ops` | `BINARY_OP_ADD_INT +=` |
+| `COMPARE_OP` family | the operator from `cmp_op[oparg >> 5]` | `COMPARE_OP <` |
+| Jump | the target as "to `FOR_ITER`" or "to line N" | `JUMP_BACKWARD to FOR_ITER` |
+| Anything else | the oparg | `CALL 1` |
+
+## Value stack
+
+Values from the top of the stack down to the stack base, read as `_PyStackRef`.
+
+*(3.15, default build, no `Py_STACKREF_DEBUG`)* Decoding of `bits`:
+
+| Bits | Meaning | Shown as |
+|---|---|---|
+| `bits & 3 == 3` | Tagged small int, value `bits >> 2` (arithmetic shift) | `int 2` |
+| `bits == 0` | NULL | `NULL` |
+| otherwise | Object at `bits & ~3`; `bits & 1` means borrowed or deferred | type and repr, "borrowed" in the detail line |
+
+Verified in S3 at `BINARY_OP_ADD_INT` in `total += i` with `i = 2`:
+`[int 2 (borrowed), int 1 (borrowed), NULL, range_iterator]`, top first.
+
+### Labels
+
+Each value gets the name the current instruction's stack effect gives it, from the metadata:
+
+- The top `len(inputs)` values get the instruction's input names, the last input on top: for
+  `BINARY_OP_ADD_INT (left, right -- res)`, the top is `right` and the one below `left`. They are marked consumed.
+- After a step, the top `len(outputs)` values of the previous instruction get its output names and are marked new.
+- Values below get a role when one is known: the iterator under a `for` loop (`iter`, and `null_or_index` under it)
+  stays labeled while the loop runs.
+- Unnamed values show no label.
+
+### Reprs
+
+Reprs are built from memory with `libpython.py` (`proxyval`), never by calling `__repr__` in the process:
+
+- `int`, `float`, `bool`, `None`, `str`, `bytes`: the value, cut to 40 characters with `...`.
+- `list`, `tuple`, `dict`, `set`: the first 5 items, then `...` and the length.
+- Any other object: its type name and a short address, `<V at 0x7f..c0>`.
+
+## Locals
+
+The Python pane shows the current frame's locals in one line, with `libpython.py`'s `iter_locals()` and the same
+repr rules: `locals: total = 1, i = 2`. At module level, the module's globals that the script assigned are shown
+instead: names from the module code's `co_names` that exist in the globals dict.
+
+## Mixed call stack
+
+Newest first. gdb's C frames are walked from the newest; each `_PyEval_EvalFrameDefault` C frame is replaced by
+itself followed by the Python frames it runs (from its `frame` local, following `previous` while the owner is not the
+interpreter's entry frame). Then:
+
+- C frames whose source is under `Include/` (inline helpers) are hidden.
+- Everything below the outermost frame of the script (the interpreter's startup, `runpy`, `main`) is cut.
+- Each entry is `py` or `c`, with file name, line and function.
+
+## Interface
+
+```python
+class FrameReader:
+    """
+    A reader of the debugged interpreter's frames.
+
+    :param cases: The bytecode metadata of the build.
+    :param script: Absolute path of the script.
+    """
+
+    def location(self, frame: int) -> PyLocation: ...
+    def instructions(self, frame: int) -> tuple[Instruction, ...]: ...
+    def value_stack(self, frame: int, previous: Instruction | None) -> tuple[StackValue, ...]: ...
+    def local_values(self, frame: int) -> tuple[tuple[str, str], ...]: ...
+    def call_stack(self) -> tuple[StackEntry, ...]: ...
+```
+
+The returned types are defined in [state-and-render.md](state-and-render.md#debuggerstate).
+
+## Errors
+
+A frame that cannot be read (freed, or not a code frame) raises `SpycException(f'Cannot read frame at {frame:#x}')`.
+The stepping command catches it, calls `Tracker.resync()`, and tries once more.
+
+## Examples
+
+```
+Example: value stack at an add
+  Given: tests/scripts/loop.py (total = 0 / for i in range(3): / total += i / print(total)), third iteration
+  When: opstep reaches BINARY_OP_ADD_INT
+  Then value_stack() is, top first:
+    right int 2 consumed, left int 1 consumed, null_or_index NULL, iter range_iterator
+```
+
+```
+Example: new values
+  Given: the state above
+  When: opstep reaches STORE_NAME total
+  Then the top value is res int 3, marked new
+```
+
+```
+Example: instructions of a line
+  Given: tests/scripts/loop.py, line 3, third iteration
+  Then instructions() is
+    LOAD_NAME total, LOAD_NAME i, BINARY_OP_ADD_INT +=, STORE_NAME total, JUMP_BACKWARD to FOR_ITER
+  And BINARY_OP_ADD_INT is specialized from BINARY_OP
+```
+
+```
+Example: exception handler
+  Given: a script "def boom(): raise ValueError" (line 1-2), "try:" (3), "    boom()" (4),
+         "except ValueError:" (5), "    pass" (6)
+  When: the tracker stops at PUSH_EXC_INFO (offset 30, no line in co_linetable)
+  Then location().line is 5 and location().handler is True
+```
+
+```
+Example: mixed call stack after cdive
+  Given: tests/scripts/loop.py, cdive at BINARY_OP_ADD_INT
+  Then call_stack() is
+    c longobject.c _PyCompactLong_Add, c generated_cases.c.h _PyEval_EvalFrameDefault, py loop.py:3 <module>
+```
