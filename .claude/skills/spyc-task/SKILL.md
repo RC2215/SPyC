@@ -128,6 +128,12 @@ why, and what to check. No "Requested by" line, no project-thread link, no Claud
 End with a short report to the maintainer:
 
 - The branch and its commits, one line each.
+- A reading guide, so the maintainer knows the new code and not only its behavior: three to five places in it,
+  in the order to read them, each as `path:line` and one sentence on what happens there and why, for example
+  "`rc_spyc/gdb/tracker.py:84` moves the watchpoint to the new frame; the old one is deleted in the `finally`
+  below, or a frame that raises would leave it behind". Pick the places that carry the task's idea (where state
+  changes, where a CPython fact is read, where cleanup happens), not boilerplate. It should take about ten
+  minutes to read.
 - The definition of done from `CLAUDE.md`, item by item, met or not.
 - Which tests ran and which could not (for example gdb tests before the image exists), and why.
 - What `/simplify` and `/code-review` found, and any finding that was skipped, with the reason.
