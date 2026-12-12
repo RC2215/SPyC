@@ -6,7 +6,8 @@ instruction that runs it and down to the CPython C code underneath. It is a term
 CPython, on Linux, built on gdb.
 
 The `spike` branch proved that gdb can step a Python script and dive into C. This document describes the production
-design. It is the general design: the parts marked as open are settled in a detailed design before they are built.
+design. It is the general design; [the specs](specs/README.md) give the detailed design of each part, with the
+measurements it rests on.
 
 ## Table of Contents
 
@@ -28,7 +29,8 @@ design. It is the general design: the parts marked as open are settled in a deta
 - **Learn by watching:** Show how CPython carries out the user's own code, from the Python line to the C that does
   the work, with a short explanation at each step.
 - **Real CPython, unchanged:** SPyC watches the interpreter from the outside and never changes what runs.
-  Specialization, caches and the eval loop behave exactly as in a normal run.
+  Specialization, caches and the eval loop behave exactly as in a normal run. The one exception is a breakpoint:
+  the first instruction of a breakpoint line runs in its instrumented form, and the screen says so.
 - **Python first:** The user starts at the Python line and zooms in only when they ask for it.
 - **One command:** A Dockerfile builds everything SPyC needs. `pip install rc-spyc` is there for users with a local build.
 - **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper.
@@ -120,7 +122,8 @@ Everything runs in one gdb process. SPyC adds its commands to gdb's own console 
   loading CPython's `libpython.py` and the gdb side.
 - **gdb side** (`rc_spyc/gdb/`) runs in gdb's embedded Python. It tracks the interpreter, builds the state,
   and draws it.
-- **The debugged CPython** runs the user's script directly. Nothing of SPyC is loaded into it.
+- **The debugged CPython** runs the user's script directly. Nothing of SPyC is loaded into it, except a few lines
+  that report breakpoints, injected only when the user sets one ([breakpoints.md](specs/breakpoints.md)).
 
 ### State and rendering
 
@@ -141,8 +144,9 @@ field of the current frame, so gdb stops once per instruction, in that frame onl
 
 - `opstep` continues to the next watchpoint stop.
 - `pystep` repeats `opstep` until the line, computed from `instr_ptr` and the code's line table, changes.
-- Calls are followed only around `CALL` instructions: SPyC watches for the new frame once, stops in it when its code
-  belongs to the script, and otherwise steps over it. Returns move the watchpoint back to the caller's frame.
+- Calls and returns are followed by a second hardware watchpoint, on `tstate->current_frame`, with a condition gdb
+  evaluates itself: it stops only when the new frame's code belongs to the script. The instruction watchpoint then
+  moves to that frame. Code outside the script runs with no stop, apart from about 0.2 ms per Python frame change.
 - When the watched frame is freed, the watchpoint moves before its memory is reused.
 
 A hardware watchpoint uses the CPU's debug registers through the kernel, for the traced process only.
@@ -181,12 +185,14 @@ Some virtual machines and emulators do not provide them: `spyc check` reports it
 
 `rc_spyc/gdb/stepping.py`. The commands of the zoom levels, built on the tracker.
 
-- `cstep` is gdb's `step`, kept inside the current instruction or below it.
-- `cdive` single-steps until a new, non-inline C frame appears below the eval loop, and lands there.
+- `cstep` moves one C line, inside the current instruction or below it. It steps by machine instructions,
+  because gdb's own `step` can run away in functions that start with a label (`_Py_dict_lookup`).
+- `cdive` lands on the C function a `CALL` calls, found from the callable on the value stack. For other instructions
+  it steps until a new C frame appears below the eval loop, and lands there.
   It steps over helpers that are plumbing, such as `check_periodics`. When the call is to a Python function it lands
   on that function's first instruction instead. It lands in the specializer (`_Py_Specialize_*`), because watching
   specialization is part of what SPyC teaches. The plumbing list lives in one place and is covered by integration tests.
-  Measured: 0.01 to 0.08 s per dive.
+  Measured: 0.01 to 0.25 s per dive. Details in [stepping.md](specs/stepping.md).
 - `pyreturn` finishes C frames until the eval loop is back on top.
 - Errors raise `gdb.GdbError` with a short message.
 
@@ -228,12 +234,12 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
   measured over a corpus of examples. About 300 entries for 3.15.
 - **Form:** at most two lines, saying what it does and why it is interesting, never repeating the name.
   Free-threaded-only code, `assert` and statistics share one "safe to skip" entry.
-- **Each entry carries:** the symbol it explains, quotes of the source lines its claims rest on,
-  and a short Python snippet that makes it appear.
-- **Checks:** a unit test verifies that each symbol exists and each quote appears word for word in the source of the
+- **Each entry carries:** the symbol it explains, a fingerprint of each source line its claims rest on
+  (a hash, so no CPython text is committed), and a short Python snippet that makes it appear.
+- **Checks:** a test verifies that each symbol exists and each fingerprint matches a line in the source of the
   exact build. An integration test runs each snippet and verifies that the symbol is reached.
   Two independent reviews check each entry against the source; an entry is kept only when both agree,
-  and an entry that fails twice is dropped and the code is shown alone.
+  and an entry that fails twice is dropped and the code is shown alone. See [explanations.md](specs/explanations.md).
 - RC2215 reviews the first ten entries to set the style. The tool says that the explanations were written with AI and
   checked against the source, and links to issue reporting.
 
@@ -259,8 +265,8 @@ Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/ex
 
 ## Testing
 
-- **Unit tests** cover the launcher, the renderer (with recorded states), the cases mapping (with a small fixture of
-  both files), and the explanations data. No gdb and no network.
+- **Unit tests** cover the launcher, the renderer (with recorded states), the cases mapping (with a small metadata
+  fixture of SPyC's own), and the explanations data. No gdb, no CPython source and no network.
 - **Integration tests** (`@pytest.mark.gdb`) run scripts from `tests/scripts/` under real gdb, inside the Docker image,
   and assert the instruction sequence (including specialization), the value stack, where `cdive` lands,
   and that each explanation's snippet reaches its symbol.
@@ -285,18 +291,17 @@ user's machine.
 
 ## Open Questions
 
-Settled in the detailed design, with measurements on the real build:
+The questions the general design left open are settled in the specs, each with a spike on the real build:
 
-- **`continue` and `pybreak` on long runs.** A watchpoint stop per instruction costs about 7 minutes per million
-  instructions. The leading option is local `sys.monitoring` LINE events on the code objects that hold a breakpoint,
-  only while continuing. This loses specialization at those lines' first instruction while it runs, and must be
-  measured.
-- **Following calls.** Watching every frame push was too slow (8.4 s for 50 calls to `json.dumps`). The design above
-  follows calls only around `CALL` instructions; its edge cases (generators, callbacks from C, exceptions) need detail.
-- **The cases metadata.** Whether to parse `bytecodes.c` with SPyC's own parser or with CPython's
-  `Tools/cases_generator` during the build.
-- **The opcode table inside gdb.** gdb's embedded Python is not the debugged CPython, so opcode names and numbers
-  must come from the generated metadata, never from gdb's own `dis`.
+- **`continue` and `pybreak` on long runs:** local `sys.monitoring` LINE events on the code objects that hold a
+  breakpoint, set from gdb, with `DISABLE` everywhere else. 1,000,000 loop iterations to a breakpoint in 0.28 s.
+  See [breakpoints.md](specs/breakpoints.md).
+- **Following calls:** a second watchpoint on `tstate->current_frame` with a condition evaluated by gdb, about 0.2 ms
+  per frame change. Generators, callbacks from C, imports and exceptions are covered in
+  [tracker.md](specs/tracker.md).
+- **The cases metadata:** CPython's own `Tools/cases_generator`, run by the target interpreter and cached.
+  See [cases.md](specs/cases.md).
+- **The opcode table inside gdb:** from that metadata, including the target's `dis` tables.
 
 ## Decisions
 
