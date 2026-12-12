@@ -43,8 +43,8 @@ Where folding is not supported, leave the answers out and give them when asked.
 Add two or three sources that explain the concepts the task's code relies on, each with one line on what to read
 there and why. Prefer the sources in the table below, and pick only the ones that match the task.
 
-Every link must be one you checked in this session: fetch it and confirm it loads and holds what you say. A link
-you could not check is left out, never guessed. CPython links point at the supported tag (`v3.15.3` when this was
+Every link you cite must be one you checked in this session: fetch it and confirm it loads and holds what you say.
+A link you could not check is left out of the report, never guessed, including the ones marked "not fetched" below. CPython links point at the supported tag (`v3.15.3` when this was
 written, see `ARG CPYTHON_VERSION` in the `Dockerfile`), never at `main`, because the internals change between
 versions. For gdb, the help built into gdb is always available and always matches the installed version.
 
@@ -56,16 +56,18 @@ versions. For gdb, the help built into gdb is always available and always matche
 | Line numbers, the line table | [InternalDocs/code_objects.md](https://raw.githubusercontent.com/python/cpython/v3.15.3/InternalDocs/code_objects.md) |
 | Generators | [InternalDocs/generators.md](https://raw.githubusercontent.com/python/cpython/v3.15.3/InternalDocs/generators.md) |
 | Exceptions and handlers | [InternalDocs/exception_handling.md](https://raw.githubusercontent.com/python/cpython/v3.15.3/InternalDocs/exception_handling.md) |
-| Bytecode as Python shows it | [Doc/library/dis.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/library/dis.rst) |
-| `sys.monitoring`, the agent, breakpoints | [Doc/library/sys.monitoring.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/library/sys.monitoring.rst); [Python/instrumentation.c](https://raw.githubusercontent.com/python/cpython/v3.15.3/Python/instrumentation.c) |
+| Bytecode as Python shows it | [Doc/library/dis.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/library/dis.rst); [dis on docs.python.org](https://docs.python.org/3.15/library/dis.html) (not fetched) |
+| `sys.monitoring`, the agent, breakpoints | [Doc/library/sys.monitoring.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/library/sys.monitoring.rst); [sys.monitoring on docs.python.org](https://docs.python.org/3.15/library/sys.monitoring.html) (not fetched); [Python/instrumentation.c](https://raw.githubusercontent.com/python/cpython/v3.15.3/Python/instrumentation.c) |
 | The C side of an instruction, `cdive` | [Python/generated_cases.c.h](https://raw.githubusercontent.com/python/cpython/v3.15.3/Python/generated_cases.c.h); [Python/ceval_macros.h](https://raw.githubusercontent.com/python/cpython/v3.15.3/Python/ceval_macros.h) |
-| CPython's gdb helpers | [Doc/howto/gdb_helpers.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/howto/gdb_helpers.rst); [Tools/gdb/libpython.py](https://raw.githubusercontent.com/python/cpython/v3.15.3/Tools/gdb/libpython.py) |
-| gdb watchpoints and breakpoints | In gdb: `help watch`, `help rwatch`, `help awatch`, `help break`. The gdb manual's chapter "Setting Watchpoints" |
-| gdb's Python API | In gdb: `python help(gdb.Breakpoint)`, `python help(gdb.Frame)`, `python help(gdb.Value)`. The gdb manual's chapter "Python API" |
+| CPython's gdb helpers | [Doc/howto/gdb_helpers.rst](https://raw.githubusercontent.com/python/cpython/v3.15.3/Doc/howto/gdb_helpers.rst); [gdb_helpers on docs.python.org](https://docs.python.org/3.15/howto/gdb_helpers.html) (not fetched); [Tools/gdb/libpython.py](https://raw.githubusercontent.com/python/cpython/v3.15.3/Tools/gdb/libpython.py) |
+| gdb watchpoints and breakpoints | In gdb: `help watch`, `help rwatch`, `help awatch`, `help break`. The gdb manual: [Setting Watchpoints](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Set-Watchpoints.html) (not fetched) |
+| gdb's Python API | In gdb: `python help(gdb.Breakpoint)`, `python help(gdb.Frame)`, `python help(gdb.Value)`. The gdb manual: [Python API](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Python-API.html), [Breakpoints In Python](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Breakpoints-In-Python.html), [Frames In Python](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Frames-In-Python.html) (not fetched) |
 
-The CPython links above were checked at `v3.15.3`. When the supported version changes, check them again at the new
-tag. The gdb manual's web pages could not be checked when this was written, so cite them by chapter name unless you
-can fetch the page.
+The raw.githubusercontent.com links above were checked at `v3.15.3`. The links marked "not fetched" point at
+docs.python.org and sourceware.org, which could not be reached when this was written: they are the documented
+addresses of those pages, but were never loaded. Fetch them before citing them; if one loads and holds what the
+table says, remove its mark here, and if one does not, remove the link. When the supported version changes, check
+every CPython link again at the new tag, and move the docs.python.org links to the new version.
 
 ## Format
 
