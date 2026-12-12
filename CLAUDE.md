@@ -7,12 +7,12 @@ Guidance for Claude when working on SPyC.
 
 ## What SPyC is
 
-SPyC is a terminal debugger for CPython 3.15 on Linux, built on gdb, that mixes Python and C.
-The user steps through their own Python script line by line, and at any line can step into the CPython C code
-that runs it, see the C source, and see the Python and C call stacks interleaved.
+SPyC is a terminal learning tool for the latest CPython on Linux, built on gdb, that mixes Python and C.
+The user steps through their own Python script and zooms in level by level: the Python line, the bytecode
+instruction that runs it, the C line, and the C function that does the work, with a short explanation at each step.
 
 It is for Python developers who want to understand what happens beneath their Python code:
-which C functions a line calls, and how the interpreter carries it out.
+which instructions a line becomes, how the interpreter carries them out, and which C functions they call.
 It is not a general-purpose C debugger and not a replacement for a Python debugger such as pdb.
 
 ## Source of truth
@@ -29,13 +29,13 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 - Do not create a PR unless RC2215 explicitly asks for one (see the note at the top).
 - One goal per branch and, when asked, one PR per goal. Keep PRs small and reviewable.
 - Branch names are `claude/<short-task-description>`: lowercase, hyphen-separated, a few words that say what the task is,
-  e.g. `claude/debug-build-fetcher`, `claude/mixed-stack-view`. No ids, dates or random suffixes.
+  e.g. `claude/instruction-tracker`, `claude/value-stack-pane`. No ids, dates or random suffixes.
 - RC2215 reviews and merges every PR. Never merge.
 - Every code change comes with tests. A PR with red CI is not done.
 
 ### Commit messages
 
-- A short subject line in sentence case, no trailing period, e.g. `Basic implementation`, `Add debug build fetcher`.
+- A short subject line in sentence case, no trailing period, e.g. `Basic implementation`, `Add instruction tracker`.
 - A body only when the reason is not obvious from the diff. Plain sentences, wrapped at 72.
 - End with exactly one trailer, after a blank line, naming the model that did the work:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No links: no `Claude-Session` URL, no generated-by lines.
@@ -56,14 +56,14 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 - **Stay in scope.** Do only what the task asks. No unrelated refactors, no extra features.
   Ask before adding a dependency.
 - **When unsure, ask.** Ask RC2215 instead of guessing. Never guess CPython internals:
-  check the CPython source at the exact 3.15.x tag of the build.
+  check the CPython source at the exact tag of the supported build.
 - **Update `CHANGELOG.md`** with every user-visible change, under `## [Unreleased]`,
   in the [Keep a Changelog](https://keepachangelog.com) format (`Added`, `Changed`, `Fixed`, `Removed`).
 - **Definition of done:**
   - pre-commit and the unit tests pass, and the integration tests pass for any change to the gdb side.
     A skipped gdb test is not a pass: if gdb or the debug build is missing, say so.
   - The change is run for real, without the interactive UI:
-    `spyc run --plain --commands steps.txt examples/<script>.py` runs the commands in the file and prints the result.
+    `spyc run --commands steps.txt examples/<script>.py` runs the commands in the file and prints each screen.
   - The report is honest: what was verified, what was skipped, and what still fails.
 
 ## Commands
@@ -72,7 +72,7 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 poetry install                         # set up the environment
 poetry run pre-commit run --all-files  # ruff check, ruff format, mypy, poetry checks
 poetry run pytest                      # unit tests
-poetry run pytest -m gdb               # integration tests, need gdb and the debug CPython
+poetry run pytest -m gdb               # integration tests, run inside the Docker image
 ```
 
 Run pre-commit and the unit tests before every commit.
@@ -86,17 +86,18 @@ Flat layout, no `src/`. The package folder at the repository root is `rc_spyc/`,
 (`import rc_spyc`). The distribution is `rc-spyc` and the command is `spyc`. No folder or module is named `spyc`.
 The product is written **SPyC** in prose.
 
-The code runs in three different interpreters. Keep the boundaries strict:
+The code runs in two different interpreters, and nothing of SPyC runs in the debugged CPython.
+Keep the boundaries strict:
 
 | Part | Runs in | May import |
 |---|---|---|
-| `rc_spyc/` (CLI, fetcher, session, TUI) | the user's Python, >= 3.10 | stdlib and declared dependencies |
-| `rc_spyc/gdb/` | gdb's embedded Python, >= 3.10 | stdlib, `gdb`, CPython's `libpython.py` |
-| `rc_spyc/_bootstrap.py` | the debugged CPython 3.15 | stdlib only |
+| `rc_spyc/cli.py` (launcher, `spyc check`) | any Python, >= 3.10 | stdlib only |
+| `rc_spyc/gdb/` | gdb's embedded Python, >= 3.10 | stdlib, `gdb`, CPython's `libpython.py`, Pygments if installed |
 
-Never import a third-party package (`click`, `textual`, ...) from `rc_spyc/gdb/` or `_bootstrap.py`:
-gdb's Python and the debug CPython have nothing installed.
+Pygments is optional: import it lazily and draw without colors when it is missing.
 Never import `gdb` outside `rc_spyc/gdb/`: the module exists only inside a running gdb.
+Inside gdb, take opcode names and numbers from the generated bytecode metadata, never from gdb's own `dis`:
+gdb's Python is not the debugged CPython.
 
 ## Style
 
@@ -106,5 +107,6 @@ The design principles and the Python, test, tooling and docs conventions are in 
 
 ## Licensing
 
-SPyC is MIT. Do not commit CPython code (PSF license) to this repository.
-`libpython.py` and the debug CPython build are downloaded at first run.
+SPyC is MIT. Do not commit CPython code (PSF license) to this repository, and do not ship it in the package.
+The Docker image builds CPython from its own source, and data derived from CPython's source (the bytecode metadata)
+is generated on the user's machine.

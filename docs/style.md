@@ -11,8 +11,8 @@ The code, test, tooling and docs conventions of SPyC. Loaded by `CLAUDE.md`.
   before a tool-specific or home-grown one.
 - **Extend, do not wrap:** Build on the framework by subclassing and overriding its hooks, and delegate to `super()`.
   Expose extension points as injected classes (`reader_class: type[FrameReader] = FrameReader`) and overridable properties.
-- **Dependencies point inward:** The UI depends on `Session`, never the reverse. The core returns plain state
-  (`DebuggerState`) and never imports the CLI or the TUI, so each is tested on its own.
+- **Dependencies point inward:** The renderer depends on `DebuggerState`, never the reverse. Commands return plain
+  state and never print, so stepping and drawing are each tested on its own.
 - **Fail early and precisely:** Validate arguments at construction time. Raise the package's own exception
   and name the offending values: `f'Unknown options for {command}: {", ".join(unknown)}'`.
 - **Always clean up:** Anything started (a progress bar, a process, a breakpoint) is stopped in a `finally`
@@ -31,13 +31,13 @@ line length 120, mypy strict. The rest is convention:
 - Modern syntax: `X | None`, `list[str]`, `from collections.abc import Callable, Iterator`.
 - Type every function in the package. Constants are `Final`, class-level mappings are `ClassVar`.
 - Relative imports inside the package. `__init__.py` re-exports the public API explicitly:
-  `from .session import Session as Session`.
+  `from .state import DebuggerState as DebuggerState`.
 - Private modules and helpers start with an underscore: `_logger.py`, `_typing.py`, `_frame_file()`.
 - Protocols and TypedDicts live in `_typing.py`.
 - Each module that logs defines `_logger = logging.getLogger(__name__)` right after the imports.
   Use lazy `%s` arguments: `_logger.warning('Ignoring "%s": cannot apply for %s.', path, kind)`.
-- Errors derive from one base, `SpycException(Exception)`, in `exceptions.py`, so the core does not depend on Click.
-  The CLI turns a `SpycException` into a Click error at the boundary.
+- Errors derive from one base, `SpycException(Exception)`, in `exceptions.py`.
+  The launcher turns a `SpycException` into a short message and a non-zero exit at the boundary.
   Inside gdb commands raise `gdb.GdbError`. Messages are short, sentence case, no trailing period,
   and name the value: `f'{version=} is not a supported CPython version'`, `f'A breakpoint at {location!r} already exists'`.
 - `assert` only for internal invariants, never for user input.
@@ -74,31 +74,30 @@ Public classes, functions and methods get a docstring. Private helpers usually d
 Quotes on their own lines, reST fields, constructor parameters documented on the class:
 
 ```python
-class Session:
+class Tracker:
     """
-    A single debugging session.
+    The interpreter's current instruction.
 
-    This class drives one gdb process over GDB/MI and keeps the latest debugger state.
+    This class owns the watchpoint on the current frame's ``instr_ptr`` and moves it across calls and returns.
 
-    :param python: Path to the debug CPython that runs the script.
-    :param script: Path to the Python script to debug.
+    :param script: Path to the Python script being debugged.
     """
 
 
-def fetch_build(version: str, cache_dir: Path | None = None) -> Path:
+def load_cases(source_dir: Path, cache_dir: Path | None = None) -> Cases:
     """
-    Download the debug CPython build for the given version, unless it is already cached.
-    Note: The archive is verified against the checksum shipped with SPyC before it is unpacked.
+    Load the bytecode metadata of the CPython build, generating it unless it is already cached.
+    Note: The metadata is derived from CPython's source, so it is generated locally and never shipped.
 
-    :param version: Exact CPython version, e.g. ``3.15.3``.
+    :param source_dir: Root of the CPython source tree that matches the build.
     :param cache_dir: Root of the cache. Defaults to ``$XDG_CACHE_HOME/spyc``.
-    :return: Path to the ``python3.15`` executable of the build.
+    :return: The opcode names, micro-op chains and line maps of the build.
     """
 ```
 
 - Functions and methods open with an imperative verb ("Wrap", "Register", "Display").
-  Classes open with a noun phrase ("A single debugging session.").
-- Reference other objects with ``:class:`Session` `` and ``:func:`fetch_build` ``.
+  Classes open with a noun phrase ("The interpreter's current instruction.").
+- Reference other objects with ``:class:`Tracker` `` and ``:func:`load_cases` ``.
 - A module docstring only when the module carries a concept worth explaining,
   with a `Classes:` and `Functions:` summary at the end.
 
@@ -117,17 +116,15 @@ def fetch_build(version: str, cache_dir: Path | None = None) -> Path:
 - Poetry with a PEP 621 `[project]` table and `poetry-core` as the build backend.
 - Metadata lives in `[project]`. `[tool.poetry]` holds only what PEP 621 cannot (classifiers through `dynamic`).
 - `requires-python = ">=3.10,<4.0"`. The package ships `py.typed` and the `Typing :: Typed` classifier.
-- Runtime dependencies are bounded: `"click>=8.4.0,<9.0.0"`. Dev dependencies use carets in `[tool.poetry.group.dev.dependencies]`.
-- mypy checks the package only (`files = ["rc_spyc"]`). Its pre-commit hook lists the runtime dependencies and
-  `types-gdb` in `additional_dependencies` and uses `pass_filenames: false`.
-- `rc_spyc._bootstrap` has a mypy override with `python_version = "3.15"`, because it uses `sys.monitoring`.
+- No runtime dependencies. Dev dependencies use carets in `[tool.poetry.group.dev.dependencies]`.
+- mypy checks the package only (`files = ["rc_spyc"]`). Its pre-commit hook lists `types-gdb` and `types-Pygments`
+  in `additional_dependencies` and uses `pass_filenames: false`.
 - pre-commit hooks are pinned to commit SHAs with a `# frozen: vX.Y.Z` comment.
 - Workflows are `.github/workflows/<name>.yaml` (not `.yml`): `pre-commit.yaml`, `tests.yaml`.
   Actions pinned to a SHA with a version comment, `permissions: contents: read`, a `concurrency` group,
   `timeout-minutes`, and `persist-credentials: false` on checkout.
-- The test matrix covers every supported Python, plus one job on the minimum dependency versions.
-- A separate `gdb` job runs the integration tests on Ubuntu: gdb from apt, the debug build fetched by SPyC itself
-  and kept in `actions/cache`.
+- The test matrix covers every supported Python for the launcher and the unit tests.
+- A separate `gdb` job builds the Docker image, keeps it in the Actions cache, and runs the integration tests in it.
 
 ## Docs
 
