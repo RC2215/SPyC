@@ -27,10 +27,14 @@ spyc --version
    `Py_GIL_DISABLED` and `_Py_TAIL_CALL_INTERP`.
 3. Check the version against `SUPPORTED_CPYTHON: Final = (3, 15)`, and the build as `spyc check` does
    (the checks marked *run* below). The first failure raises `SpycException` with its fix.
-4. Get the metadata file with `load_cases()` ([cases.md](cases.md#generation)), generating it if needed.
-5. Write the session's parameters to a JSON file in a private temporary directory: the script, its arguments,
-   the metadata path, the source dir, the commands file, the verbosity.
-6. Replace itself with gdb (`os.execvp`):
+4. Get the metadata file with `_cases_cache.load_cases()` ([cases.md](cases.md#generation)), generating it if
+   needed.
+5. Create the session's private temporary directory. Open a pseudo-terminal for the script and fork the reader
+   process that copies it to `output.txt` there ([stepping.md](stepping.md#start)); the reader removes the directory
+   when the pty closes, so nothing is left behind after `execvp`.
+6. Write the session's parameters to `session.json` in that directory: the script, its arguments, the pty's name,
+   the output file, the metadata path, the source dir, the commands file, the verbosity.
+7. Replace itself with gdb (`os.execvp`):
    ```
    gdb -q -nx -iex "set auto-load off"
        -x SRC/Tools/gdb/libpython.py
@@ -38,7 +42,9 @@ spyc --version
        -ex "python import rc_spyc.gdb; rc_spyc.gdb.main(SESSION_JSON)"
        --args PYTHON SCRIPT ARGS...
    ```
-   `PACKAGE_PARENT` is the directory that holds the installed `rc_spyc`, so gdb's own Python imports the same files.
+   `PACKAGE_PARENT` is a directory in the session's temporary directory holding only a symlink `rc_spyc` to the
+   installed package, so gdb's own Python imports the same files without seeing the rest of the launcher's
+   site-packages.
    The gdb side uses only the stdlib, `gdb`, `libpython.py` and, if gdb's Python has it, Pygments.
 
 A `SpycException` becomes `spyc: MESSAGE` on stderr and exit status 2. With `--commands`, SPyC's exit status is the
@@ -52,13 +58,13 @@ nothing failed, 1 otherwise.
 | # | Check | How | Fix given | Also in `run` |
 |---|---|---|---|---|
 | 1 | The debug CPython runs | `PYTHON -I -c CODE` | Pass `--python` or set `SPYC_PYTHON` | yes |
-| 2 | It is CPython 3.15 | `sys.version_info[:2]` | Use SPyC 1.x for 3.15, or the release that matches your CPython (README table) | yes |
+| 2 | It is CPython 3.15 | `sys.version_info[:2]` | Use the SPyC release that matches your CPython (README table) | yes |
 | 3 | Built with `-O0` and `-g` | the last `-O` and `-g` flags in `CFLAGS` | Configure with `CFLAGS="-O0 -g3"` | yes |
 | 4 | Default build: not free-threaded, not tail-calling, no JIT | `Py_GIL_DISABLED`, `_Py_TAIL_CALL_INTERP`, `--enable-experimental-jit` in `CONFIG_ARGS` | Configure without them | yes |
 | 5 | The source tree is there and matches | `Python/bytecodes.c`, `Python/generated_cases.c.h`, `Tools/gdb/libpython.py` exist | Pass `--cpython-src` | yes |
 | 6 | gdb 15 or later | `gdb --version` | Install gdb 15 (Ubuntu 24.04 has it) | yes |
 | 7 | gdb's Python is 3.10 or later | `gdb -batch -ex "python import sys; print(sys.version_info[:2])"` | Use a gdb built with Python >= 3.10 | yes |
-| 8 | Tracing is allowed | gdb runs `PYTHON -c pass` to its end | In Docker, add `--cap-add=SYS_PTRACE`; elsewhere, check `/proc/sys/kernel/yama/ptrace_scope` | no |
+| 8 | Tracing is allowed | gdb runs `PYTHON -c pass` to its end | In Docker, add `--cap-add=SYS_PTRACE`; elsewhere, check `/proc/sys/kernel/yama/ptrace_scope` | no: in `run`, gdb's failure to start the process becomes `SpycException('gdb cannot trace the program: in Docker, add --cap-add=SYS_PTRACE')` |
 | 9 | Hardware watchpoints work | gdb stops at `Py_RunMain`, sets `watch -l _PyRuntime._finalizing`, and expects it to fire as the interpreter exits (verified on 3.15.3) | Run on a machine or VM that exposes the CPU's debug registers | no |
 | 10 | The bytecode metadata can be generated | `load_cases()` | The error's own message | yes |
 | 11 | Pygments in gdb's Python | `gdb -batch -ex "python import pygments"` | `warn` only: install `python3-pygments` for colors | no |
@@ -89,13 +95,16 @@ Build steps:
    users run. No `--enable-optimizations`, no LTO, no JIT.
 5. `COPY . /opt/spyc-src`, then `python3 -m venv /opt/spyc` with Ubuntu's Python 3.12 and
    `/opt/spyc/bin/pip install /opt/spyc-src`.
-6. `useradd -m -u 1000 spyc`. As that user, generate the metadata into its cache:
-   `/opt/spyc/bin/python -m rc_spyc._prepare` (a private module that calls `load_cases()` with the image's paths).
-7. `ENV SPYC_PYTHON=/opt/cpython/bin/python3.15 SPYC_CPYTHON_SRC=/opt/cpython-src PATH=/opt/spyc/bin:$PATH`,
+6. `ENV XDG_CACHE_HOME=/opt/spyc-cache`, then generate the metadata there:
+   `/opt/spyc/bin/python -m rc_spyc._prepare` (a private module that calls `_cases_cache.load_cases()` with the
+   image's paths), and make `/opt/spyc-cache` readable by everyone.
+7. `useradd -m -u 1000 spyc`,
+   `ENV SPYC_PYTHON=/opt/cpython/bin/python3.15 SPYC_CPYTHON_SRC=/opt/cpython-src PATH=/opt/spyc/bin:$PATH`,
    `USER spyc`, `WORKDIR /work`, `ENTRYPOINT ["spyc"]`, `CMD ["--help"]`.
 
 The image needs `--cap-add=SYS_PTRACE` to run, not to build. A script that writes files into `/work` writes them as
-uid 1000; `--user "$(id -u):$(id -g)"` makes them the host user's, and the metadata cache stays readable.
+uid 1000; `--user "$(id -u):$(id -g)"` makes them the host user's. The cache does not depend on the user or on
+`HOME`, so it is found under any uid.
 
 ## Repository layout
 
@@ -105,6 +114,7 @@ rc_spyc/
   cli.py             the launcher, spyc check
   exceptions.py      SpycException
   _cases_gen.py      run by the target interpreter, stdlib only
+  _cases_cache.py    load_cases(): finds or generates the metadata file, stdlib only
   _prepare.py        the Docker build step
   py.typed
   gdb/
@@ -139,7 +149,7 @@ a `concurrency` group that cancels older runs of the same ref, `timeout-minutes`
 | Workflow | Runs on | Jobs |
 |---|---|---|
 | `pre-commit.yaml` | pull requests, pushes to `main` | `pre-commit run --all-files` |
-| `tests.yaml` | pull requests, pushes to `main` | `unit`: Python 3.10 to 3.14, `poetry install`, `pytest`; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
+| `tests.yaml` | pull requests, pushes to `main` | `unit`: Python 3.10 to 3.15, `poetry install`, `pytest`; `gdb`: build the image with the build context, cached in the Actions cache, then `docker run --cap-add=SYS_PTRACE ... pytest -m gdb` |
 | `publish.yaml` | tags `v*` | `poetry build`, then publish to PyPI with trusted publishing (`id-token: write` in that job only, environment `pypi`) |
 
 Whether GitHub-hosted runners expose hardware watchpoints inside Docker is not yet known. The first CI task checks it
