@@ -29,6 +29,10 @@ classifiers = [
 ruff = "^0.17.7"
 mypy = "^2.4.1"
 pytest = "^9.2.0"
+hypothesis = [
+    { version = "^6.173.2", python = ">=3.11" },
+    { version = "~6.168.5", python = "<3.11" },
+]
 pre-commit = "^4.3.0"
 
 [tool.ruff]
