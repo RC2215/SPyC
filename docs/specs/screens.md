@@ -48,18 +48,18 @@ Bytecode · line 3
 ▶   BINARY_OP_ADD_INT      +=                     specialized from BINARY_OP
     STORE_NAME             total
     JUMP_BACKWARD_NO_JIT   to FOR_ITER_RANGE      specialized from JUMP_BACKWARD
-Adds two ints. CPython saw that both sides were small ints, so it swapped the generic BINARY_OP for ...
+Adds two ints. CPython saw that both sides were compact ints, so it swapped the generic BINARY_OP for ...
 
 C · Python/bytecodes.c:641 · _GUARD_TOS_INT + _GUARD_NOS_INT + _BINARY_OP_ADD_INT + _POP_TOP_INT ×2
   640         op(_GUARD_TOS_INT, (value -- value)) {
 ▶ 641             PyObject *value_o = PyStackRef_AsPyObjectBorrow(value);
   642             EXIT_IF(!_PyLong_CheckExactAndCompact(value_o));
   643         }
-Checks that the top of the stack is still a small int. EXIT_IF leaves the fast path if it is not.
+Checks that the top of the stack is still a compact int. EXIT_IF leaves the fast path if it is not.
 
 Value stack · BINARY_OP_ADD_INT (left, right -- res)
-▶ right          int    2                ← consumed
-▶ left           int    1                ← consumed
+▶ right          int    2   immortal     ← consumed
+▶ left           int    1   immortal     ← consumed
   null_or_index  NULL
   iter           range_iterator
 
@@ -94,11 +94,11 @@ C · Objects/longobject.c:3873 · _PyCompactLong_Add
 ▶3873     stwodigits v = medium_value(a) + medium_value(b);
  3874     return medium_from_stwodigits(v);
  3875 }
-Small ints fit in one machine word, so the add is a plain C +; the result becomes a Python int again ...
+Compact ints fit in one machine word, so the add is a plain C +; the result becomes a Python int again ...
 
 Value stack (at the start of BINARY_OP_ADD_INT)
-  right          int    2
-  left           int    1
+  right          int    2   immortal
+  left           int    1   immortal
   null_or_index  NULL
   iter           range_iterator
 

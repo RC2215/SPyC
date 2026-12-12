@@ -243,11 +243,12 @@ Plain functions of the state and the terminal size, with no gdb calls, so it is 
 Short English explanations, written ahead of time and shipped in `rc_spyc/gdb/explanations.json`. No AI at run time.
 
 - **What is covered:** every base and specialized opcode, the micro-ops that are not obvious from their instruction,
-  the C macros and helpers that recur in `bytecodes.c`, a set of concepts (the value stack, reference counting,
-  `_PyStackRef`, specialization and deoptimization, the small int cache), and the C functions `cdive` lands on most,
+  the C macros and helpers that recur in `bytecodes.c`, the five concepts the value stack shows (tagged ints,
+  immortal and borrowed references, `NULL`, new values), and the C functions `cdive` lands on most,
   measured over a corpus of examples. About 300 entries for 3.15.
 - **Form:** at most two lines, saying what it does and why it is interesting, never repeating the name.
-  Free-threaded-only code, `assert` and statistics share one "safe to skip" entry.
+  Free-threaded-only code, `assert` and statistics share one "safe to skip" entry, and the code generator's own
+  lines (`DEAD(...)`) another.
 - **Each entry carries:** the symbol it explains, a fingerprint of each source line its claims rest on
   (a hash, so no CPython text is committed), and a short Python snippet that makes it appear.
 - **Checks:** a test verifies that each symbol exists and each fingerprint matches a line in the source of the

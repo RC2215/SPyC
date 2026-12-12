@@ -76,7 +76,7 @@ A `Uop`:
 | Key | Type | Content |
 |---|---|---|
 | `inputs`, `outputs` | list of `[name, size]` | The stack effect, bottom first; `size` is `""` for one value, else a C expression in `oparg` |
-| `lines` | `[int, int]` or null | First and last line of its body in `bytecodes.c` |
+| `lines` | `[int, int]` or null | First and last line of its definition in `bytecodes.c`, from the `op(...)` header to the closing brace; null for a micro-op the generator made with no definition of its own |
 
 *(3.15)* The size expressions that occur are `0`, `1`, `2`, `oparg`, `oparg-1`, `oparg - 1`, `oparg-2`, `oparg*2`,
 `oparg&1`, `oparg & 1`, `oparg >> 8` and `oparg & 0xFF`. `cases.py` evaluates them with `ast` over a whitelist of
@@ -140,12 +140,24 @@ when it does run, the step shows the `FOR_ITER` that leads to it, as CPython its
 
 ### Compiled-out lines
 
-*(3.15)* In the supported build (no `--with-pydebug`, no `--enable-pystats`) some lines of `bytecodes.c` compile to
-nothing: `assert` is off under `NDEBUG`, and the statistics macros expand to `((void)0)`. gcc at `-O0` still gives
-them a line-table entry, so a C step can stop on them (seen in S6 on the asserts of `_BINARY_OP_ADD_INT`).
-`COMPILED_OUT: Final[frozenset[str]]` in `cases.py` lists the prefixes of such lines: `assert(`, `STAT_INC(`,
-`CALL_STAT_INC(`, `EVAL_CALL_STAT_INC_IF_FUNCTION(` and `OPCODE_DEFERRED_INC(`. `cstep` does not stop on them and the
-C pane draws them dim.
+A line of `bytecodes.c` is **compiled out**, drawn dim and never a `cstep` stop, when it runs no code in the
+supported build. *(3.15)* There are three kinds:
+
+- **DSL lines:** the generator reads them and emits nothing, so no generated line maps to them. 189 lines of
+  `DEAD(...)`, `INPUTS_DEAD()` and `SYNC_SP()` (second review). The `skip-dsl` entry
+  ([explanations.md](explanations.md#form)) explains them.
+- **Preprocessed away:** the 19 `#ifdef Py_GIL_DISABLED` blocks are copied into `generated_cases.c.h`, but the
+  default build drops them, so the generated lines that map to them have no line-table entry.
+- **Compiled to nothing but kept in the line table:** `assert` is off under `NDEBUG`, and the statistics macros
+  expand to `((void)0)` (no `--with-pydebug`, no `--enable-pystats`). gcc at `-O0` still gives them a line-table
+  entry, so a C step can stop on them (seen in S6 on the asserts of `_BINARY_OP_ADD_INT`).
+  `COMPILED_OUT: Final[frozenset[str]]` in `cases.py` lists their prefixes: `assert(`, `STAT_INC(`,
+  `CALL_STAT_INC(`, `EVAL_CALL_STAT_INC_IF_FUNCTION(` and `OPCODE_DEFERRED_INC(`.
+
+So a `bytecodes.c` line is compiled out when none of the generated lines that map to it has a line-table entry, or
+when it starts with a prefix of `COMPILED_OUT`. The line table belongs to the build, so `rc_spyc/gdb/frames.py`
+reads the generated lines that have one, once per session, from `gdb.Symtab.linetable()`, and passes them to
+`Cases.compiled_out()`, which never imports `gdb`.
 
 ### The tail-calling interpreter
 
@@ -168,7 +180,8 @@ class Cases:
     def stack_effect(self, name: str, oparg: int) -> StackEffect: ...
     def source_line(self, generated_line: int) -> SourceLine | None: ...
     def is_prologue(self, generated_line: int) -> bool: ...
-    def uop_source(self, uop: str) -> tuple[int, int]: ...
+    def uop_source(self, uop: str) -> tuple[int, int] | None: ...
+    def compiled_out(self, executable: frozenset[int]) -> frozenset[int]: ...
 ```
 
 ```python
@@ -185,8 +198,12 @@ def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) ->
     """
 ```
 
-Errors in `_cases_cache.py` and in loading the file raise `SpycException`; `cases.py` raises `gdb.GdbError` only for
-what a gdb command meets at run time.
+- `uop_source()` returns the micro-op's `lines`, header included, or `None` when it has none.
+- `compiled_out()` takes the generated lines that have a line-table entry and returns the `bytecodes.c` lines that
+  are compiled out ([Compiled-out lines](#compiled-out-lines)).
+
+`cases.py` never imports `gdb`, so it is unit-tested without it: every error raises `SpycException`, and
+`commands.py` turns one met during a gdb command into `gdb.GdbError`.
 
 `InstructionInfo`, `StackEffect` (inputs and outputs, each a tuple of names) and `SourceLine`
 (`owner`, `part`, `line`) are frozen dataclasses in `cases.py`.
@@ -198,7 +215,7 @@ what a gdb command meets at run time.
 | No `bytecodes.c` under the source dir | `SpycException(f'CPython source not found in {source_dir}')` |
 | The generator fails (analyzer API changed) | `SpycException(f'Cannot generate the bytecode metadata: {error}')`, with the script's stderr at `-v` |
 | `version` is not 1, or `source_hash` does not match the source dir | `SpycException(f'Stale bytecode metadata in {path}')` |
-| An unknown opcode in the code being run | `gdb.GdbError(f'Unknown opcode {opcode}')` |
+| An unknown opcode in the code being run | `SpycException(f'Unknown opcode {opcode}')` |
 
 ## Examples
 
@@ -238,4 +255,12 @@ Example: cache
   Given: an empty cache dir
   When: load_cases() runs twice
   Then the generator runs once and both calls return the same path
+```
+
+```
+Example: compiled-out lines
+  Given: the 3.15.3 metadata and the generated lines with a line-table entry in the Docker image's build
+  Then compiled_out() holds every DSL line (DEAD, INPUTS_DEAD, SYNC_SP), every line inside a Py_GIL_DISABLED block,
+  and every assert( line of bytecodes.c
+  And it holds no line of _BINARY_OP_ADD_INT that calls _PyCompactLong_Add
 ```

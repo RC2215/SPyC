@@ -98,7 +98,8 @@ instruction's first micro-op, so the C pane shows what is about to run.
 | Output | `output` | yes | yes | yes |
 
 - `spyc show NAME` and `spyc hide NAME` add or remove a pane at every level, for the rest of the session.
-  An unknown name raises `gdb.GdbError(f'Unknown pane {name!r}: choose from {", ".join(PANES)}')`.
+  An unknown name raises `SpycException(f'Unknown pane {name!r}: choose from {", ".join(PANES)}')`, which
+  `commands.py` turns into `gdb.GdbError`.
 - `spyc generated on|off` switches the C pane in the eval loop to `generated_cases.c.h`, and makes `cstep` stop on
   scaffolding lines too ([stepping.md](stepping.md#cstep)).
 - `output` prints everything the script has printed so far, without redrawing the screen.
@@ -121,8 +122,9 @@ In the eval loop, the title is `C · Python/bytecodes.c:LINE · ` and the instru
 folded: `_GUARD_TOS_INT + _GUARD_NOS_INT + _BINARY_OP_ADD_INT + _POP_TOP_INT ×2`, the current part in bold.
 The body is the current part's lines from `bytecodes.c`, the current line marked, at most 15 lines as a window.
 
-- Lines that compile to nothing in this build are dim: `assert`s and statistics, from `COMPILED_OUT` in
-  [cases.md](cases.md#compiled-out-lines). *(3.15)* `bytecodes.c` has 309 `assert(` lines and 88 `STAT_INC(` lines.
+- Lines that compile to nothing in this build are dim: DSL lines such as `DEAD(...)`, free-threaded-only blocks,
+  `assert`s and statistics ([cases.md](cases.md#compiled-out-lines)). *(3.15)* `bytecodes.c` has 189 DSL lines,
+  19 `#ifdef Py_GIL_DISABLED` blocks, 309 `assert(` lines and 88 `STAT_INC(` lines.
 - With `generated on`, or at a scaffolding line, the body is `generated_cases.c.h` around the line instead, the title
   names it, and scaffolding lines are drawn in the scaffolding color.
 

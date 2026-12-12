@@ -81,7 +81,7 @@ Values from the top of the stack down to the stack base, read as `_PyStackRef`.
 
 | Bits | Meaning | Shown as |
 |---|---|---|
-| `bits & 3 == 3` | Tagged small int, value `bits >> 2` (arithmetic shift) | `int 2` |
+| `bits & 3 == 3` | Tagged int, an `int` the interpreter keeps in the bits themselves, value `bits >> 2` (arithmetic shift); used for internal values, such as the index that `FOR_ITER` keeps in `null_or_index` for a list or tuple | `int 2` |
 | `bits & ~3 == 0` | NULL: `PyStackRef_NULL_BITS` is `Py_TAG_REFCNT`, 1 (`pycore_stackref.h:467`). `PyStackRef_ERROR` (2) never stays on the stack | `NULL` |
 | otherwise | Object at `bits & ~3`; `bits & 1` means the stack does not own a counted reference | type and repr, then "immortal" or "borrowed" |
 
