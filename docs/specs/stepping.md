@@ -2,9 +2,12 @@
 
 `rc_spyc/gdb/stepping.py` and `rc_spyc/gdb/commands.py`. The session and the commands of the four zoom levels.
 Stepping moves the process and returns a new `DebuggerState`; it never prints. `commands.py` registers the gdb
-commands, calls stepping, and hands the state to the renderer.
+commands, calls stepping, hands the state to the renderer and prints the screen. It is the only module that prints:
+the screens, the `pybreak` list and `output`. It also turns a `SpycException` raised below it into a
+`gdb.GdbError` with the same message.
 
-Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive) and S6 (C line steps), see [README](README.md#spikes).
+Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive), S6 (C line steps), S7 (entry stops) and S8 (output),
+see [README](README.md#spikes).
 
 ## Session
 
@@ -12,8 +15,13 @@ Rests on spikes S1 (tracking), S2b (breakpoints), S5 (cdive) and S6 (C line step
 
 1. The launcher starts gdb with the debug CPython, the script and its arguments, and loads `rc_spyc.gdb` with the
    metadata path (see [packaging.md](packaging.md#launcher)).
-2. The script's standard output and error go to a file in a private temporary directory, which the Output pane reads.
-   Its standard input is `/dev/null`: the terminal belongs to gdb's prompt. A script that reads input gets end of file.
+2. The script runs on its own pseudo-terminal (gdb's `set inferior-tty`), which the launcher opens before it starts
+   gdb. A small reader process, forked by the launcher, copies everything the script writes to a file in the session's
+   private temporary directory, and removes that directory when the pty closes. The Output pane reads the file,
+   dropping the pty's `\r`. With a plain file instead, Python buffers the script's output in blocks and the pane stays
+   empty until exit (measured in S8); with the pty, `sys.stdout.isatty()` is true and output is line-buffered, as in a
+   terminal. Measured in S8: 20,001 printed lines were all in the file at a stop mid-run.
+   Reading standard input is out of scope for v1: a script that calls `input()` waits until Ctrl-C.
 3. `Tracker.start()` runs to the module's first instruction, `RESUME`. There `Breakpoints.install_agent()` queues
    the agent ([breakpoints.md](breakpoints.md#the-agent)).
 4. A `pystep` runs to the first line of the script, and the first screen is drawn at the Python level.
@@ -36,10 +44,13 @@ The state carries the level of the last command. The level chooses the panes
 | `pystep` | `pn` | none |
 | `opstep` | `on` | none |
 | `cstep` | `cn` | none |
-| `cdive` | `cd` | none |
+| `cdive` | `cd` | none. Replaces gdb's `cd` (change directory), which a session does not need |
 | `pyreturn` | `cr` | none |
 | `pybreak` | `pb` | `LINE` to add, `-d LINE` to remove, none to list |
 | `continue` | | none, replaces gdb's own `continue` (and with it gdb's `c` alias, verified on gdb 15.1) |
+| `output` | | none: prints everything the script printed so far |
+| `spyc show` / `spyc hide` | | a pane name ([state-and-render.md](state-and-render.md#panes)) |
+| `spyc generated` | | `on` or `off` |
 
 - An empty line repeats the last of these commands, as gdb does for its own.
 - gdb's own commands still work. One that moves the process (`step`, `next`, `finish`, gdb's `continue` under
@@ -54,6 +65,10 @@ The state carries the level of the last command. The level chooses the panes
 - Blank lines and lines starting with `#` are skipped; a blank line does not repeat.
 - Each screen is preceded by a line `spyc> COMMAND`, so the output reads like a session.
 - If a command fails, its error is printed and SPyC exits with status 1.
+- So that two runs print the same text: object addresses are shown as `0x…`, the script runs with
+  `PYTHONHASHSEED=0` unless the user set it (set and dict-of-str order), and gdb's own messages are off
+  (`-vv` turns them on). In Docker, gdb cannot turn off address randomization without the `personality` system call; SPyC sets
+  `disable-randomization off` so that gdb prints no warning.
 - If the program exits first, the exit screen is printed and SPyC exits with status 0.
 - Colors are off unless the output is a TTY.
 
@@ -62,19 +77,36 @@ The state carries the level of the last command. The level chooses the panes
 Runs to the next line of the script, following calls into script functions and returns from them.
 
 1. Call `Tracker.next_instruction()` until the stop is at a new line:
-   - the stop is in another frame than the previous stop (a call, a return, a generator resuming), or
+   - the stop has `new_frame` set (a call, a return, a generator resuming). Frames are not compared by address:
+     a callback called three times often gets the same address each time (measured in S7), and each call is a new
+     line, or
    - its line, from [frames.md](frames.md#line-numbers), differs from the previous stop's line in the same frame.
-2. Never stop on `RESUME`: it is the frame's entry, not a line of the user's code. Take one more instruction.
+2. Never stop on an instruction of the `RESUME` family: it is the frame's entry, not a line of the user's code.
+   Take one more instruction.
 3. Lines are compared after the handler rule, so cleanup instructions with no line never count as a new line.
 
 This is the rule `sys.monitoring` uses for LINE events *(3.15, `_Py_call_instrumentation_line` in
 `Python/instrumentation.c`)*: an event only when the line differs from the previous instruction's. A loop on one
-line (`while n: n -= 1`) is one step, as in pdb.
+line (`while n: n -= 1`) is one step. pdb, which still uses `sys.settrace` by default, stops on such a line at every
+iteration.
 
 ## opstep
 
-Runs to the next instruction start in any script frame: one `Tracker.next_instruction()`. `RESUME` is shown.
+Runs to the next instruction start in any script frame: one `Tracker.next_instruction()`. On entering a frame it
+shows the entry stop, the frame's first instruction (`RESUME`, or `COPY_FREE_VARS` or `MAKE_CELL` in a closure,
+followed by `RESUME`), see [tracker.md](tracker.md#entry-stops).
 From the `c` level, it runs the rest of the current instruction, and the C functions it is in, at full speed.
+
+## Running freely from the c level
+
+Every command that lets the process run (`opstep`, `pystep` and `continue` from the `c` level, the `CALL` path of
+`cdive`, the `finish` of `pyreturn`) first calls `Tracker.resume()`, so both watchpoints are set while it runs: the
+next script instruction, in any frame, stops it. Only the `stepi` loops of `cstep` and `cdive` run with the tracker
+suspended, and they check the frame and `instr_ptr` themselves after every machine instruction.
+
+A C-level command from an **entry stop** first runs, with a temporary breakpoint conditioned on `frame == F`, to the
+prologue line of the instruction at `instr_ptr`: at an entry stop the process is still in the calling instruction's
+C code.
 
 ## C line steps
 
@@ -108,8 +140,10 @@ Runs to the next C line of the current instruction, or of a C function below it.
 3. Look at where it stopped:
    - `tstate->current_frame` is not `F`: the instruction called or returned into Python code. `Tracker.resume()`
      and `next_instruction()`; the step ends at the bytecode level wherever the script runs next.
-   - The current frame's `instr_ptr` is not `I`: the next instruction has started, and the process is on its
-     prologue line, the same place an `opstep` stops (verified in S6). `resume()`; the step ends at the bytecode level.
+   - The current frame's `instr_ptr` is not `I` and the PC is on a prologue line: the next instruction has started,
+     at the same place an `opstep` stops (verified in S6). `resume()`; the step ends at the bytecode level.
+     A change of `instr_ptr` anywhere else is not an instruction start: `YIELD_VALUE` saves its resume point and
+     `RETURN_GENERATOR` moves it mid-instruction. Stepping goes on, and the frame change that follows ends the step.
    - The stop is in `generated_cases.c.h` on a line with no source line in the metadata (scaffolding), or on one
      whose source line is compiled out ([cases.md](cases.md#compiled-out-lines)), and `generated` is off:
      go back to 2.
@@ -127,24 +161,38 @@ through them one by one, depth first.
 
 ### CALL instructions
 
-For an instruction of the `CALL` family, at its start, the callee is known before it runs. *(3.15)* The callable is
-the value at `stack_pointer[-2 - oparg]` (verified in S5). Its C entry point:
+At the start of a call, the callee is known before it runs. *(3.15)* The callable is always the instruction's deepest
+input in the metadata (`callable` for `CALL` and `CALL_KW`, `func` for `CALL_FUNCTION_EX` and most specializations),
+so it is read at `stack_pointer[-n]`, where `n` is the number of inputs for the current `oparg`: `2 + oparg` for
+`CALL`, `3 + oparg` for `CALL_KW`, 4 for `CALL_FUNCTION_EX` (verified against the metadata in S4b).
 
-| Callable type | Breakpoint on |
+The rule depends on the instruction:
+
+| Instructions | cdive |
 |---|---|
-| `builtin_function_or_method` | `((PyCFunctionObject *)callable)->m_ml->ml_meth` |
-| `method_descriptor` | `((PyMethodDescrObject *)callable)->d_method->ml_meth` |
-| `type` | its `tp_vectorcall` when set, else its `tp_new` |
-| `function` whose code is in the script | none: run `opstep`, which lands on the function's `RESUME` |
-| `function` from elsewhere | none: raise `gdb.GdbError('CALL runs Python code here: use opstep to follow it')` |
-| anything else | none: fall back to single-stepping below |
+| `CALL`, `CALL_KW`, `CALL_FUNCTION_EX`, and the specializations that call a C callable through its entry point: `CALL_BUILTIN_O`, `CALL_BUILTIN_FAST`, `CALL_BUILTIN_FAST_WITH_KEYWORDS`, `CALL_BUILTIN_CLASS`, `CALL_METHOD_DESCRIPTOR_O`, `CALL_METHOD_DESCRIPTOR_FAST`, `CALL_METHOD_DESCRIPTOR_FAST_WITH_KEYWORDS`, `CALL_METHOD_DESCRIPTOR_NOARGS`, `CALL_NON_PY_GENERAL`, `CALL_KW_NON_PY`, `CALL_EX_NON_PY_GENERAL` | The callable's C entry point, from the table below |
+| The specializations that call Python code: `CALL_PY_EXACT_ARGS`, `CALL_PY_GENERAL`, `CALL_BOUND_METHOD_EXACT_ARGS`, `CALL_BOUND_METHOD_GENERAL`, `CALL_KW_PY`, `CALL_KW_BOUND_METHOD`, `CALL_EX_PY`, `CALL_ALLOC_AND_ENTER_INIT` | As a Python function in the table below |
+| The specializations that do the work inline: `CALL_LEN`, `CALL_ISINSTANCE`, `CALL_LIST_APPEND`, `CALL_STR_1`, `CALL_TYPE_1`, `CALL_TUPLE_1` | As any other instruction (below): they never call the callable's `ml_meth`. `CALL_LEN` calls `PyObject_Length` |
 
-SPyC sets a temporary breakpoint on the address, suspends the tracker, continues, and lands on the function's first
-line. If the next instruction starts first (the call failed before reaching the function), it stops there instead.
-When the function is an Argument Clinic wrapper (file under `clinic/`), it steps on into the `*_impl` it calls.
+The callable's C entry point:
 
-Verified in S5: `len` lands on `builtin_len`, `list.sort` on `list_sort` (clinic wrapper) then `list_sort_impl`,
-`math.sqrt` on `math_sqrt`, `range(3)` on `range_vectorcall`, `dict.get` on `dict_get`, `object()` on `object_new`.
+| Callable type | cdive |
+|---|---|
+| `builtin_function_or_method` | Breakpoint on `((PyCFunctionObject *)callable)->m_ml->ml_meth` |
+| `method_descriptor` | Breakpoint on `((PyMethodDescrObject *)callable)->d_method->ml_meth` |
+| `method` (a bound method) | The same rules, applied to its `im_func` |
+| `type` defined in C | Breakpoint on its `tp_vectorcall` when set, else its `tp_new` |
+| `type` whose `__init__` or `__new__` is Python code, and `function` | If that code is in the script: `opstep`, which lands on its entry stop. Otherwise: `gdb.GdbError('This call runs Python code outside the script: use opstep to step over it')` |
+| anything else | As any other instruction (below) |
+
+SPyC sets a temporary breakpoint on the address, resumes the tracker so both watchpoints are set, and continues.
+It lands on the function's first line, or at the next script instruction if that comes first (the call failed
+before reaching the function, or the function was not reached). When the function is an Argument Clinic wrapper
+(file under `clinic/`), it steps on into the `*_impl` it calls.
+
+Verified in S5: `len` (generic `CALL`) lands on `builtin_len`, `list.sort` on `list_sort` (clinic wrapper) then
+`list_sort_impl`, `math.sqrt` on `math_sqrt`, `range(3)` on `range_vectorcall`, `dict.get` on `dict_get`, `object()`
+on `object_new` (`object` has no `tp_vectorcall`).
 
 ### Other instructions
 
@@ -160,7 +208,9 @@ Verified in S5: `len` lands on `builtin_len`, `list.sort` on `list_sort` (clinic
    - its function is in `_PLUMBING`, a `Final[frozenset[str]]` in `stepping.py`. *(3.15)* From S5:
      `_Py_VectorCallInstrumentation_StackRefSteal`, `_Py_LoadAttr_StackRefSteal`, `check_periodics`,
      `_Py_LeaveRecursiveCallPy`, `PyObject_Vectorcall`, `_PyObject_VectorcallTstate`,
-     `_PyObjectArray_FromStackRefArray`.
+     `_PyObjectArray_FromStackRefArray`; and the way back into the interpreter when C calls Python code,
+     `_PyFunction_Vectorcall`, `_PyEval_Vector` and `_PyEval_EvalFrameDefault`. Once Python code runs, the frame
+     check ends the dive at the next script instruction.
 4. The specializer (`_Py_Specialize_*`) is a landing place, not plumbing: watching an instruction specialize is part
    of what SPyC teaches.
 
@@ -181,7 +231,8 @@ Finishes the C functions below the eval loop and returns to the instruction's ow
 
 - Run gdb's `finish` until the newest C frame is `_PyEval_EvalFrameDefault`. The step ends at the `c` level,
   on the line after the call.
-- If a script frame starts on the way (a C function calls back into the script), the tracker stops there.
+- The tracker is resumed first, so if a script instruction runs on the way (a C function calls back into the
+  script), the process stops there, at the bytecode level.
 - At the eval loop already, it raises `gdb.GdbError('Already in the eval loop: use opstep to go on')`.
 
 ## continue and pybreak
@@ -239,7 +290,8 @@ Example: opstep shows RESUME and specialization
   Given: tests/scripts/loop.py
   When: opstep until line 3 for the third time
   Then the instruction at BINARY_OP is BINARY_OP_ADD_INT and FOR_ITER is FOR_ITER_RANGE
-  And in the add() script above, opstep from the CALL on line 3 stops at RESUME in add(), where pystep does not
+  And in the add() script above, opstep from the CALL on line 3 shows the entry stop RESUME in add(), where pystep
+  goes on to line 2
 ```
 
 ```
@@ -255,9 +307,30 @@ Example: cdive on an add
 
 ```
 Example: cdive on a builtin call
-  Given: n = len([1, 2, 3]), at CALL_LEN or CALL
+  Given: n = len([1, 2, 3]), run once, at CALL
   When: cdive
   Then the newest frame is builtin_len
+```
+
+```
+Example: cdive on a specialized len
+  Given: for _ in range(3): n = len(xs), on the third pass, at CALL_LEN
+  When: cdive
+  Then the newest frame is PyObject_Length, and no breakpoint is left behind
+```
+
+```
+Example: cdive on a library Python function
+  Given: s = json.dumps(1), at CALL
+  When: cdive
+  Then it raises "This call runs Python code outside the script: use opstep to step over it"
+```
+
+```
+Example: cdive on a class from the script
+  Given: class P: def __init__(self): self.x = 1, then p = P(), at CALL
+  When: cdive
+  Then the state is the entry stop of P.__init__, at the bytecode level
 ```
 
 ```
@@ -269,10 +342,10 @@ Example: cdive with no C call
 
 ```
 Example: cstep to the end of an instruction
-  Given: at STORE_NAME total, with generated off
+  Given: tests/scripts/loop.py, third iteration, at STORE_NAME total, with generated off
   When: cstep until the level is bytecode
-  Then every c-level stop is on a mapped line of _STORE_NAME or inside a C function below it
-  And the last stop is at JUMP_BACKWARD, exactly where opstep would stop
+  Then every c-level stop is on a mapped line of _STORE_NAME or inside a C function below it, never on an assert
+  And the last stop is at JUMP_BACKWARD_NO_JIT, on its prologue line, exactly where opstep would stop
 ```
 
 ```
