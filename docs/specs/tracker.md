@@ -61,6 +61,8 @@ by where the write happened:
 
 - *(3.15)* Every instruction body in `Python/generated_cases.c.h` begins with `frame->instr_ptr = next_instr;`
   followed by `next_instr += N;`. gdb reports a watchpoint stop on the statement after the write.
+  The only exceptions, `END_FOR` and `INSTRUMENTED_END_FOR`, are skipped by `FOR_ITER` (see
+  [cases.md](cases.md#prologue-lines)).
 - A stop is an **instruction start** only if the PC's line is the line right after one of these prologue writes.
   The set of those line numbers comes from the cases metadata ([cases.md](cases.md#prologue-lines)).
 - Any other stop of the instruction watchpoint is ignored and the tracker continues.
