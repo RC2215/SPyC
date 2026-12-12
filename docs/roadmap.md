@@ -21,8 +21,8 @@ SPyC shows what pdb cannot.
 | 4 | `claude/cases-generator` | `_cases_gen.py`, `_cases_cache.py` and `_prepare.py`: the metadata file, its cache and the Docker build step | [cases: generation, metadata file, C line mapping](specs/cases.md#generation) | L |
 | 5 | `claude/cases-loader` | `Cases` in `rc_spyc/gdb/cases.py`: names, stack effects with the family head's, source lines, prologue lines, compiled-out lines | [cases: stack effect, interface](specs/cases.md#interface) | M |
 | 6 | `claude/tracker-instructions` | Tracker start, the access watchpoint, the prologue-line filter, re-dispatch, `next_instruction()` in one frame | [tracker: start, why an access watchpoint, instruction starts](specs/tracker.md#start) | M |
-| 7 | `claude/value-stack` | `FrameReader` for the module frame: location, the instructions of a line, decoding `_PyStackRef` with immortal and borrowed, the reprs, and `StackLabels` | [frames: reading a frame, instructions of a line, value stack](specs/frames.md#reading-a-frame) | L |
-| 8 | `claude/render-bytecode-c` | The state dataclasses and the renderer's Bytecode, Value stack and C panes, narrow layout, colors and `NO_COLOR`, dim lines, `spyc generated`, and `types-Pygments` for mypy | [state-and-render](specs/state-and-render.md), [screens: opstep](specs/screens.md#opstep) | M |
+| 7 | `claude/value-stack` | `FrameReader` for the module frame: location, the instructions of a line, decoding `_PyStackRef` with immortal and borrowed, with property-based tests, the reprs, and `StackLabels` | [frames: reading a frame, instructions of a line, value stack](specs/frames.md#reading-a-frame) | L |
+| 8 | `claude/render-bytecode-c` | The state dataclasses and the renderer's Bytecode, Value stack and C panes, narrow layout with property-based tests, colors and `NO_COLOR`, dim lines, `spyc generated`, and `types-Pygments` for mypy | [state-and-render](specs/state-and-render.md), [screens: opstep](specs/screens.md#opstep) | M |
 | 9 | `claude/opstep` | `Session`, `commands.py`, `opstep`, `--commands`, the empty-line repeat, the exit screen | [stepping: session, opstep](specs/stepping.md#session) | M |
 
 ## M2: following the script

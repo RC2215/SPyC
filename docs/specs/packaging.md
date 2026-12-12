@@ -147,6 +147,8 @@ Dockerfile
 - **Unit tests** need neither gdb nor the CPython source: the launcher (with a fake target interpreter script),
   the renderer (with hand-built states), `Cases` (with a small metadata fixture written by hand, not copied from
   CPython), the stack effect simulation, and the explanations' schema.
+- **Property-based tests** with Hypothesis cover the pure logic that decodes memory (`_PyStackRef`) and lays out
+  screens, next to the tests built from the specs' examples.
 - **Integration tests**, `@pytest.mark.gdb`, run in the Docker image. They cover everything that needs gdb or the
   CPython source: the specs' examples marked so, the metadata of the real build, the explanations' symbols,
   evidence and reach checks, and `spyc run --commands` end to end.

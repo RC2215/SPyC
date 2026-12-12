@@ -62,6 +62,11 @@ Turn each example in the task's spec sections into a test before writing the cod
 
 A behavior the spec describes without an example still gets a test.
 
+Pure logic that decodes interpreter memory (`_PyStackRef` bits, line tables) or lays out screens (pane widths,
+wrapping, truncation) also gets property-based tests with Hypothesis, next to the example tests: generate the inputs
+(any 64-bit value, any terminal width and state) and assert what must always hold, such as "every value decodes to
+exactly one kind" or "no line is wider than the terminal".
+
 ## 7. Implement, then simplify
 
 Write the smallest code that makes the tests pass and meets the spec. Keep to the task's row:

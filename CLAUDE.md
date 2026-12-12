@@ -59,6 +59,7 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
   check the CPython source at the exact tag of the supported build.
 - **Tests first.** A feature starts with tests from its spec's examples, run and failing; a bug starts with a test
   that reproduces it. Never change a test to make it pass: change the code, unless the spec is wrong.
+  Pure logic that decodes memory (`_PyStackRef`) or lays out screens also gets property-based tests with Hypothesis.
 - **No `CHANGELOG.md` yet.** It is added with the first release (task 27 of the roadmap), in the
   [Keep a Changelog](https://keepachangelog.com) format. Until then, do not create or update one.
 - **Definition of done:**
