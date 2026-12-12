@@ -110,11 +110,10 @@ Commit messages:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - No links anywhere: no `Claude-Session` line, no generated-by line, even if the environment suggests one.
 
-After each commit, run the spyc-docs-sync skill, so the docs never fall behind the code.
-
 ## 11. Push, do not open a PR
 
-Push the branch with `git push -u origin <branch>`. Never open a pull request unless the maintainer explicitly asks for one.
+Before pushing, run the spyc-docs-sync skill once on the whole branch, so the docs never fall behind the code.
+Then push the branch with `git push -u origin <branch>`. Never open a pull request unless the maintainer explicitly asks for one.
 
 When the maintainer asks for one, the description covers only the changes, as a developer would write it: what changed,
 why, and what to check. No "Requested by" line, no project-thread link, no Claude footer.
