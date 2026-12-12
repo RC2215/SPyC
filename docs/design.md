@@ -166,6 +166,7 @@ Some virtual machines and emulators do not provide them: `spyc check` reports it
 - `--python` and `SPYC_PYTHON` select the debug CPython. The Docker image sets them.
 - `--cpython-src` and `SPYC_CPYTHON_SRC` select the matching CPython source tree.
 - `--commands FILE` runs a scripted session.
+- `--break LINE` (repeatable) sets breakpoints before the first screen and runs to the first one reached.
 - `spyc check` checks the requirements and prints one line per check, with a fix for each failure.
 
 ### Docker image

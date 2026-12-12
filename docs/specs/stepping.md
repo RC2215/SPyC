@@ -24,7 +24,11 @@ see [README](README.md#spikes).
    Reading standard input is out of scope for v1: a script that calls `input()` waits until Ctrl-C.
 3. `Tracker.start()` runs to the module's first instruction, `RESUME`. There `Breakpoints.install_agent()` queues
    the agent ([breakpoints.md](breakpoints.md#the-agent)).
-4. A `pystep` runs to the first line of the script, and the first screen is drawn at the Python level.
+4. Without `--break`, a `pystep` runs to the first line of the script, and the first screen is drawn at the Python
+   level. With `--break LINE` (repeatable), each line is added as with `pybreak`, then a `continue` runs to the
+   first one reached, and that is the first screen. A line with no code moves as `pybreak` moves it; a line past
+   the end fails before the program starts, with `pybreak`'s error. If no breakpoint is reached, the first screen
+   is the exit screen.
 
 ### Levels
 
@@ -361,4 +365,12 @@ Example: scripted session
   When: spyc run --commands steps.txt tests/scripts/loop.py
   Then the output has the start screen, then four screens each after its "spyc> COMMAND" line,
   and the exit status is 0
+```
+
+```
+Example: start at a line
+  Given: tests/scripts/long_loop.py
+  When: spyc run --commands steps.txt --break 9 tests/scripts/long_loop.py, with steps.txt holding "pn"
+  Then the first screen is at line 9 of <module>, reached in less than 5 seconds
+  And the next screen is at line 10
 ```

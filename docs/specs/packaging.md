@@ -7,8 +7,8 @@ The launcher (`rc_spyc/cli.py`), `spyc check`, the Docker image, the tests' layo
 `rc_spyc/cli.py`, argparse, stdlib only, any Python >= 3.10. Entry point `spyc = "rc_spyc.cli:main"`.
 
 ```
-spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [-v] SCRIPT [ARGS...]
-spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [-v] -c CODE [ARGS...]
+spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [--break LINE]... [-v] SCRIPT [ARGS...]
+spyc run [--python PATH] [--cpython-src DIR] [--commands FILE] [--break LINE]... [-v] -c CODE [ARGS...]
 spyc check [--python PATH] [--cpython-src DIR] [-v]
 spyc --version
 ```
@@ -19,6 +19,7 @@ spyc --version
 | `--cpython-src` | `$SPYC_CPYTHON_SRC`, else the target's `sysconfig` `abs_srcdir` | Its source tree |
 | `-c` | none | Run `CODE` instead of a script, as `python -c` does. Exclusive with `SCRIPT` |
 | `--commands` | none | Run a scripted session ([stepping.md](stepping.md#scripted-sessions)) |
+| `--break` | none | A line to start at; repeatable. Must be a positive integer, checked here ([stepping.md](stepping.md#start)) |
 | `-v` | off | Log to stderr; `-vv` adds gdb's own messages |
 
 ### spyc run
@@ -38,7 +39,7 @@ spyc --version
    process that copies it to `output.txt` there ([stepping.md](stepping.md#start)); the reader removes the directory
    when the pty closes, so nothing is left behind after `execvp`.
 6. Write the session's parameters to `session.json` in that directory: the script, its arguments, the pty's name,
-   the output file, the metadata path, the source dir, the commands file, the verbosity.
+   the output file, the metadata path, the source dir, the commands file, the `--break` lines, the verbosity.
 7. Replace itself with gdb (`os.execvp`):
    ```
    gdb -q -nx -iex "set auto-load off"

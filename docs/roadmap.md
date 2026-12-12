@@ -43,7 +43,8 @@ Bytecode, C and Value stack panes as in [screens.md](specs/screens.md).
 | 19 | `claude/pyreturn` | `pyreturn`, the C function pane, the wide layout | [stepping: pyreturn](specs/stepping.md#pyreturn), [screens: cdive](specs/screens.md#cdive) | M |
 | 20 | `claude/breakpoints` | The agent, `pybreak` (add, remove, list) | [breakpoints: the agent, setting and clearing](specs/breakpoints.md#the-agent) | L |
 | 21 | `claude/continue` | `continue` at native speed | [breakpoints: continue](specs/breakpoints.md#continue) | M |
-| 22 | `claude/pane-commands` | `spyc show`, `spyc hide`, `output`, and a redraw after gdb's own commands that move the process | [stepping: commands](specs/stepping.md#commands), [state-and-render: panes](specs/state-and-render.md#panes) | S |
+| 22 | `claude/break-option` | `spyc run --break LINE`: start at a line | [stepping: start](specs/stepping.md#start) | S |
+| 23 | `claude/pane-commands` | `spyc show`, `spyc hide`, `output`, and a redraw after gdb's own commands that move the process | [stepping: commands](specs/stepping.md#commands), [state-and-render: panes](specs/state-and-render.md#panes) | S |
 
 ## M3: explanations
 
@@ -52,10 +53,10 @@ explanation.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 23 | `claude/explanations-checks` | `explain.py`, the file schema, the schema, symbol, evidence, coverage and review checks, `tools/explanations/inventory.py` and `show.py` | [explanations: file, checks, interface](specs/explanations.md#file) | M |
-| 24 | `claude/explanations-style` | The first ten entries, for RC2215 to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
-| 25 | `claude/explanations-reach` | The corpus, `landings.py`, and the reach check | [explanations: what is covered, checks](specs/explanations.md#what-is-covered) | M |
-| 26 | `claude/explanations-batch-N` | About nine batches of 30 entries, each with its two reviews | [explanations: writing and review](specs/explanations.md#writing-and-review) | M each |
+| 24 | `claude/explanations-checks` | `explain.py`, the file schema, the schema, symbol, evidence, coverage and review checks, `tools/explanations/inventory.py` and `show.py` | [explanations: file, checks, interface](specs/explanations.md#file) | M |
+| 25 | `claude/explanations-style` | The first ten entries, for RC2215 to set the style | [explanations: form, writing and review](specs/explanations.md#form) | M |
+| 26 | `claude/explanations-reach` | The corpus, `landings.py`, and the reach check | [explanations: what is covered, checks](specs/explanations.md#what-is-covered) | M |
+| 27 | `claude/explanations-batch-N` | About nine batches of 30 entries, each with its two reviews | [explanations: writing and review](specs/explanations.md#writing-and-review) | M each |
 
 ## M4: release 0.1.0
 
@@ -63,21 +64,21 @@ Goal: SPyC works outside Docker too, and is published.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 27 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
-| 28 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
-| 29 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the limits (stdin, threads, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
-| 30 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
-| 31 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
+| 28 | `claude/spyc-check` | `spyc check`, the 11 checks | [packaging: spyc check](specs/packaging.md#spyc-check) | M |
+| 29 | `claude/run-code-option` | `spyc run -c CODE` | [packaging: launcher](specs/packaging.md#launcher) | S |
+| 30 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the limits (stdin, threads, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 31 | `claude/publish` | `publish.yaml` with trusted publishing. RC2215 sets up the PyPI project and the `pypi` environment | [packaging: CI, release](specs/packaging.md#release) | S |
+| 32 | `claude/release-0.1.0` | `CHANGELOG.md` for 0.1.0, the version, then RC2215 tags `v0.1.0` | [design: release](design.md#release) | S |
 
 ## Order and dependencies
 
 - Tasks 1 and 2 come first: every gdb task needs the image to run its integration tests.
 - In M1, tasks 3 to 5 can be built in any order; 6 needs 3 and 4; 7 needs 5 and 6; 8 to 11 follow in order.
-- M2 needs M1. Within it, 12 to 15 build the bytecode level, 16 to 19 the C level, 20 and 21 breakpoints.
-- M3 needs the C level (task 17) for the corpus landings; task 23 can start any time after task 5.
-- `spyc check` (task 27) waits for M4: inside the Docker image every requirement is already met, so it serves only
+- M2 needs M1. Within it, 12 to 15 build the bytecode level, 16 to 19 the C level, 20 to 22 breakpoints.
+- M3 needs the C level (task 17) for the corpus landings; task 24 can start any time after task 5.
+- `spyc check` (task 28) waits for M4: inside the Docker image every requirement is already met, so it serves only
   users with their own build, who come with the PyPI release.
-- Totals, at the sizes above: M1 about 37 sessions, M2 about 32, M3 about 30, M4 about 9. At one session a day,
+- Totals, at the sizes above: M1 about 37 sessions, M2 about 33, M3 about 30, M4 about 9. At one session a day,
   v0.1.0 is about five months away.
 
 ## Keeping the design current
