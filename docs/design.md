@@ -345,67 +345,20 @@ The questions the general design left open are settled in the specs, each with a
 
 ## Decisions
 
-Settled decisions, newest last. A decision changes only through a change to this section.
+Settled decisions, oldest first. Each has a record in [decisions/](decisions/) with its context, the alternatives
+considered and its consequences. A decision changes only through a change to its record and to this index.
 
-### 1. Build on gdb
-
-gdb already reads DWARF, steps C, and ships with CPython's `libpython.py` support.
-Writing a debugger from scratch, or building on lldb, would cost far more for the same result on Linux.
-
-### 2. A learning tool for curious Python developers
-
-Every choice favors showing and explaining how CPython works over debugging power.
-
-### 3. Track instructions with a hardware watchpoint, not `sys.monitoring`
-
-`sys.monitoring` replaces instructions with instrumented ones that run the generic form, which hides specialization:
-measured on 3.15.3, a loop under LINE events never shows `FOR_ITER_RANGE`. A watchpoint on `frame->instr_ptr` changes
-nothing in the interpreter and costs about 0.45 ms per instruction.
-
-### 4. Four zoom levels
-
-`pystep`, `opstep`, `cstep` and `cdive`. The bytecode level and the eval loop are where most of the interesting work
-happens, so they are first-class levels, not plumbing to skip.
-
-### 5. The latest CPython only, one per major version, Linux x86_64 only
-
-SPyC reads interpreter internals that change between minor versions, so supporting several at once multiplies the
-work. Each major version of SPyC targets one CPython minor version; earlier versions stay available by tag.
-A reduced, version-independent mode was considered and rejected: without the bytecode level it loses most of the
-teaching value.
-
-### 6. A Dockerfile the user builds, and a PyPI package
-
-The Dockerfile builds the debug CPython, its sources, gdb and SPyC, so one command gets everything right.
-No images or builds are hosted. The PyPI package serves users with a local build, with `spyc check` to verify it.
-
-### 7. One process inside gdb, a plain screen redrawn each step
-
-No GDB/MI, no second process, no Textual. Commands return a `DebuggerState` and a separate renderer draws it,
-so a full-screen TUI can be added later on the same state.
-
-### 8. argparse for the launcher
-
-The launcher has two commands and a few options. The stdlib is enough, and gdb's side needs no dependencies.
-Pygments is optional, used only when gdb's Python has it.
-
-### 9. Explanations written ahead of time and checked automatically
-
-About 300 English entries, each tied to fingerprinted source lines and a snippet that reaches it, checked by tests and two
-independent reviews. No AI at run time: answers must be correct, the same for everyone, and work offline.
-
-### 10. Package name `rc-spyc`
-
-`spyc` is taken on PyPI. Following the `rc-` prefix of the maintainer's packages, the distribution is `rc-spyc`,
-the import is `rc_spyc`, and the command is `spyc`.
-
-### 11. Every change through a reviewed PR
-
-`main` is protected by convention. Claude works on branches and the maintainer merges.
-
-### 12. v1 is a walking skeleton; v1.1 completes the design
-
-Found in the second review: built in the first order, the bytecode and C levels came only after about 38 sessions,
-and the plan held about 109. v1 ships the levels that pdb lacks first, in Docker only; `cstep`, breakpoints, the
-PyPI package with `spyc check`, and full explanation coverage follow in v1.1. Decisions 4, 6 and 9 still hold: they
-are delivered across the two releases.
+| # | Decision |
+|---|---|
+| 1 | [Build on gdb](decisions/0001-build-on-gdb.md) |
+| 2 | [A learning tool for curious Python developers](decisions/0002-a-learning-tool.md) |
+| 3 | [Track instructions with a hardware watchpoint, not `sys.monitoring`](decisions/0003-hardware-watchpoint-tracking.md) |
+| 4 | [Four zoom levels](decisions/0004-four-zoom-levels.md) |
+| 5 | [The latest CPython only, one per major version, Linux x86_64 only](decisions/0005-latest-cpython-linux-only.md) |
+| 6 | [A Dockerfile the user builds, and a PyPI package](decisions/0006-dockerfile-and-pypi.md) |
+| 7 | [One process inside gdb, a plain screen redrawn each step](decisions/0007-one-process-plain-screen.md) |
+| 8 | [argparse for the launcher](decisions/0008-argparse-launcher.md) |
+| 9 | [Explanations written ahead of time and checked automatically](decisions/0009-explanations-ahead-of-time.md) |
+| 10 | [Package name `rc-spyc`](decisions/0010-package-name-rc-spyc.md) |
+| 11 | [Every change through a reviewed PR](decisions/0011-reviewed-prs.md) |
+| 12 | [v1 is a walking skeleton; v1.1 completes the design](decisions/0012-walking-skeleton.md) |

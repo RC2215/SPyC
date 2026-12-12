@@ -17,7 +17,8 @@ It is not a general-purpose C debugger and not a replacement for a Python debugg
 
 ## Source of truth
 
-- [docs/design.md](docs/design.md) describes the architecture, the v1 scope and the settled decisions.
+- [docs/design.md](docs/design.md) describes the architecture, the v1 scope and the settled decisions, each with its
+  record in [docs/decisions/](docs/decisions/).
 - Do not reopen a decision listed in its Decisions section unless it is strictly needed. If it is, raise it with
   the maintainer, explain why, and let the maintainer decide. Never change a decision on your own.
 - A change that alters the architecture, the scope or a decision updates the design doc first, in the same PR.
