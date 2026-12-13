@@ -28,7 +28,7 @@ For each item, search the docs for every mention (`grep -rn` on the name, the ol
 | `docs/specs/*.md` | The spec of the touched part: its Interface (names, signatures, return types), its Errors table, its Examples, and any measured numbers |
 | `docs/specs/README.md` | The specs index and the spikes table |
 | `docs/roadmap.md` | The task's row, the tasks that depend on it, Order and dependencies, the totals |
-| `README.md` | Key Features, Requirements, Installation, Usage Example, the limits, the SPyC to CPython table: user-facing content only |
+| `README.md` | Requirements, Installation, Usage Example, the limits, the SPyC to CPython table: user-facing content only |
 | `CLAUDE.md` | Commands, Layout and the import boundary table, Definition of done |
 | `docs/style.md` | Tooling and CI, Tests, any rule the code now follows differently |
 | `.claude/skills/*/SKILL.md` | Commands, paths, roadmap task numbers, spec section names and checks the skills name |
