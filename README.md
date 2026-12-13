@@ -54,6 +54,15 @@ alias spyc='docker run -it --rm --cap-add=SYS_PTRACE -v "$PWD:/work" spyc'
 
 ## Usage Example
 
+Run a script from the current directory, with its arguments if it takes any:
+
+```bash
+spyc run myscript.py
+```
+
+SPyC stops at the script's first line and shows the Python, Call stack and Output panes, then waits at the
+`spyc>` prompt.
+
 <p align="center">
   <img src="docs/images/demo.gif" alt="Stepping into a Python line with SPyC" width="769">
 </p>
@@ -69,7 +78,19 @@ Zoom in and out with these commands. An empty line repeats the last one.
 | `cdive` | `cdv` | Run to the next C function the current instruction calls. Repeat to walk through them |
 | `pyreturn` | `cr` | Finish the C functions and return to the instruction's own C code |
 
-`spyc show PANE` and `spyc hide PANE` change which panes are shown.
+`output` prints everything the script has printed so far. When the script ends, the screen shows its exit status.
+Type `quit` or press Ctrl-D to leave.
+
+Each level shows its own panes. `spyc show PANE` and `spyc hide PANE` add or remove one for the rest of the session:
+
+| Pane | What it shows |
+|---|---|
+| `python` | The script around the current line, and the local variables |
+| `bytecode` | The instructions of the current line, the current one marked, with its specialization |
+| `c` | The C code of the current instruction, or the C function after `cdive` |
+| `stack` | The interpreter's value stack, each value named as the instruction names it |
+| `calls` | The Python and C frames of the call stack, interleaved |
+| `output` | The last lines the script printed |
 
 ## License
 
