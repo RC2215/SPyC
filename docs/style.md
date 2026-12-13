@@ -135,4 +135,4 @@ def load_cases(python: Path, source_dir: Path, cache_dir: Path | None = None) ->
 
 README layout: centered logo, `# SPyC`, the tagline as a `>` quote (`> More than Python, less than C.`),
 a short bold-name introduction, badges, table of contents, Requirements,
-Installation, Usage Example, License. Plain and short. No emoji.
+Installation, Usage Example, Troubleshooting, License. Plain and short. No emoji.
