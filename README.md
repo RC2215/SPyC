@@ -38,7 +38,8 @@ Limits:
 
 ## Installation
 
-Build the image. It contains a debug build of CPython, its C sources, gdb and SPyC:
+Build the image. It contains a debug build of CPython, its C sources, gdb and SPyC.
+The build compiles CPython from source, so it takes a long time:
 
 ```bash
 docker build -t spyc https://github.com/rc2215/spyc.git
