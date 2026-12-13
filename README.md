@@ -17,20 +17,10 @@ It is for Python developers who are curious about what happens beneath their cod
 
 ## Table of Contents
 
-- [Key Features](#key-features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage Example](#usage-example)
 - [License](#license)
-
-## Key Features
-
-- **Zoom levels:** Step by Python line, by bytecode instruction, or dive into the C function an instruction calls.
-- **Real CPython, unchanged:** Specialization and caches behave as in a normal run, so you see them happen live.
-- **One screen per step:** The script, bytecode, C code, value stack, call stack and output, redrawn each step.
-- **Short explanations:** Each instruction and C function comes with a short note on what it does.
-- **Plain gdb underneath:** Every gdb command keeps working, for when you want to go deeper.
-- **Scripted sessions:** `--commands FILE` runs a list of commands and prints each screen.
 
 ## Requirements
 
