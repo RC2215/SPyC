@@ -61,7 +61,7 @@ landings, the concepts and the skip entries.
 
 | # | Branch | Task | Specs | Size |
 |---|---|---|---|---|
-| 26 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (Docker only, stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id, `cd`) and the SPyC to CPython table | [design: release](design.md#release) | M |
+| 26 | `claude/readme` | The README in the layout of [style.md](style.md#docs), with the `spyc` shell alias for the Docker image, the limits (Docker only, stdin, threads, only the script file is stepped, deep C recursion at `-O0`, the monitoring tool id) and the SPyC to CPython table | [design: release](design.md#release) | M |
 | 27 | `claude/release-0.1.0` | `CHANGELOG.md`, started with 0.1.0, the version, then the maintainer tags `v0.1.0` | [design: release](design.md#release) | S |
 
 ## v1.1: the rest of the design

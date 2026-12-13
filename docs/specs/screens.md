@@ -77,7 +77,7 @@ is the prologue line where the tracker stopped.
 
 ## cdive
 
-After `cd` from `BINARY_OP_ADD_INT`. At the `c` level the Python pane shows the current line and the Bytecode pane
+After `cdv` from `BINARY_OP_ADD_INT`. At the `c` level the Python pane shows the current line and the Bytecode pane
 the current instruction only.
 
 ```

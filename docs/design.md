@@ -33,8 +33,7 @@ measurements it rests on.
   the first instruction of a breakpoint line runs in its instrumented form, and the screen says so.
 - **Python first:** The user starts at the Python line and zooms in only when they ask for it.
 - **One command:** A Dockerfile builds everything SPyC needs. `pip install rc-spyc` is there for users with a local build.
-- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper, except `cd`, which
-  SPyC replaces.
+- **Plain gdb underneath:** Every gdb command keeps working, for users who want to go deeper.
 
 ## Users
 
@@ -67,14 +66,13 @@ spyc run loop.py
 | `pyfinish` | `pf` | Python line | Run until the current function returns |
 | `opstep` | `on` | Bytecode instruction | Run to the next bytecode instruction |
 | `cstep` | `cn` | C line | Run to the next line of C, inside or below the current instruction |
-| `cdive` | `cd` | C function | Run to the next C function the current instruction calls. Repeat to walk through them |
+| `cdive` | `cdv` | C function | Run to the next C function the current instruction calls. Repeat to walk through them |
 | `pyreturn` | `cr` | C line | Finish the C functions and return to the instruction's own C code in the eval loop |
 | `pybreak` | `pb` | | Stop at a line of the script |
 | `pycontinue` | `pc` | Python line | Run to the next breakpoint |
 
-An empty line repeats the last command, so stepping is one key. The short aliases avoid gdb's own `n`, `s`, `c` and `p`;
-`cd` replaces gdb's change-directory command, which a session does not need. gdb's own `continue` stays: SPyC resumes
-the process with it.
+An empty line repeats the last command, so stepping is one key. The short aliases avoid gdb's own `n`, `s`, `c`, `p`
+and `cd`. gdb's own `continue` stays: SPyC resumes the process with it.
 
 ### Screen
 

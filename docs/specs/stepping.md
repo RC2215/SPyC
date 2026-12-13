@@ -51,7 +51,7 @@ The state carries the level of the last command. The level chooses the panes
 | `pyfinish` | `pf` | none |
 | `opstep` | `on` | none |
 | `cstep` | `cn` | none |
-| `cdive` | `cd` | none. Replaces gdb's `cd` (change directory), which a session does not need |
+| `cdive` | `cdv` | none |
 | `pyreturn` | `cr` | none |
 | `pybreak` | `pb` | `LINE` to add, `-d LINE` to remove, none to list |
 | `pycontinue` | `pc` | none |
@@ -405,7 +405,7 @@ Example: a function gdb's step runs away in
 
 ```
 Example: scripted session
-  Given: steps.txt with "pn", "on", "cd", "# a comment", "cr"
+  Given: steps.txt with "pn", "on", "cdv", "# a comment", "cr"
   When: spyc run --commands steps.txt tests/scripts/loop.py
   Then the output has the start screen, then four screens each after its "spyc> COMMAND" line,
   and the exit status is 0

@@ -35,7 +35,6 @@ Limits:
 - Only the main thread is followed.
 - Only the script file is stepped: a module next to it runs without stops.
 - Very deep recursion through C code fails earlier than in a normal Python.
-- `cd` is SPyC's alias for `cdive`, replacing gdb's change-directory command.
 
 ## Installation
 
@@ -67,7 +66,7 @@ Zoom in and out with these commands. An empty line repeats the last one.
 | `pynext` | `po` | Run to the next line of the current function, stepping over calls |
 | `pyfinish` | `pf` | Run until the current function returns |
 | `opstep` | `on` | Run to the next bytecode instruction |
-| `cdive` | `cd` | Run to the next C function the current instruction calls. Repeat to walk through them |
+| `cdive` | `cdv` | Run to the next C function the current instruction calls. Repeat to walk through them |
 | `pyreturn` | `cr` | Finish the C functions and return to the instruction's own C code |
 
 `spyc show PANE` and `spyc hide PANE` change which panes are shown.
