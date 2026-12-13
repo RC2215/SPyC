@@ -20,6 +20,7 @@ It is for Python developers who are curious about what happens beneath their cod
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage Example](#usage-example)
+- [Troubleshooting](#troubleshooting)
 - [License](#license)
 
 ## Requirements
@@ -92,6 +93,16 @@ Each level shows its own panes. `spyc show PANE` and `spyc hide PANE` add or rem
 | `stack` | The interpreter's value stack, each value named as the instruction names it |
 | `calls` | The Python and C frames of the call stack, interleaved |
 | `output` | The last lines the script printed |
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| `Hardware watchpoints are not available on this machine` | The CPU's debug registers are not exposed, as in some virtual machines and emulators. Run on a machine or VM that exposes them |
+| `gdb cannot trace the program: in Docker, add --cap-add=SYS_PTRACE` | Run the image with `--cap-add=SYS_PTRACE`, as the alias does |
+| The first screen is the exit screen | The script did not start, for example because of a syntax error. The Output pane shows the error |
+| A command runs for a long time | Press Ctrl-C. The command stops and the screen shows where the script is |
+| Files the script writes belong to another user | They are written as uid 1000. Add `--user "$(id -u):$(id -g)"` to the alias |
 
 ## License
 
